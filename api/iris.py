@@ -20,13 +20,13 @@ def get_feeds(sources):
 def get_feed(name, url):
     feed = {"source": name, "items": [], "error": None}
     try:
-        response = requests.get(url, timeout=8, headers=HEADERS)
+        response = requests.get(url, timeout=5, headers=HEADERS)
         response.raise_for_status()
         # Some feeds, such as NBER's, have no dates, so fall back to when the file last changed.
         modified = to_iso(response.headers.get("Last-Modified", ""))
         feed["items"] = parse(response.content, modified)
         if not feed["items"]:
-            feed["error"] = f"empty {response.url} {len(response.content)}b {response.content[:700]!r}"
+            feed["error"] = "empty"
     except requests.exceptions.Timeout:
         feed["error"] = "timed out"
     except requests.exceptions.HTTPError as e:
