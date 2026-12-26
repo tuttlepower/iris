@@ -20,9 +20,13 @@ def get_feeds(sources):
 def get_feed(name, url):
     feed = {"source": name, "items": [], "error": None}
     try:
-        response = requests.get(url, timeout=5, headers=HEADERS)
+        response = requests.get(url, timeout=8, headers=HEADERS)
         response.raise_for_status()
-        feed["items"] = parse(response.content)
+        # Some feeds, such as NBER's, have no dates, so fall back to when the file last changed.
+        modified = to_iso(response.headers.get("Last-Modified", ""))
+        feed["items"] = parse(response.content, modified)
+        if not feed["items"]:
+            feed["error"] = f"empty {response.url} {len(response.content)}b {response.content[:700]!r}"
     except requests.exceptions.Timeout:
         feed["error"] = "timed out"
     except requests.exceptions.HTTPError as e:
@@ -34,13 +38,12 @@ def get_feed(name, url):
     return feed
 
 
-def parse(content):
+def parse(content, modified=None):
     """Read RSS 2.0, RSS 1.0 (RDF) or Atom."""
     root = ET.fromstring(content.strip())
     entries = [e for e in root.iter() if tag(e) in ("item", "entry")]
-    # Some feeds, such as NBER's, only date the feed as a whole.
     head = next((e for e in root if tag(e) == "channel"), root)
-    feed_date = date_of(head)
+    feed_date = date_of(head) or modified
     items = []
     for entry in entries[:MAX_ITEMS]:
         title, link = text_of(entry, "title"), link_of(entry)
@@ -74,15 +77,18 @@ def link_of(entry):
 def date_of(parent):
     """The first readable date, as ISO 8601 in UTC."""
     for name in ("pubDate", "published", "date", "updated", "lastBuildDate"):
-        value = text_of(parent, name)
-        if not value:
+        if date := to_iso(text_of(parent, name)):
+            return date
+    return None
+
+
+def to_iso(value):
+    for read in (parsedate_to_datetime, datetime.fromisoformat):
+        try:
+            date = read(value)
+        except ValueError:
             continue
-        for read in (parsedate_to_datetime, datetime.fromisoformat):
-            try:
-                date = read(value)
-            except ValueError:
-                continue
-            if date.tzinfo is None:
-                date = date.replace(tzinfo=timezone.utc)
-            return date.astimezone(timezone.utc).isoformat()
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        return date.astimezone(timezone.utc).isoformat()
     return None

@@ -44,6 +44,19 @@ def show_user_profile(username):
     return 'User %s' % username
 
 FEEDS = {
+    'sp1': 'https://engineering.atspotify.com/feed',
+    'sp2': 'https://engineering.atspotify.com/feed/',
+    'sp3': 'https://engineering.atspotify.com/rss.xml',
+    'fred1': 'https://fredblog.stlouisfed.org/feed/',
+    'fred2': 'https://news.research.stlouisfed.org/feed/',
+    'nber1': 'https://www.nber.org/rss/releases.xml',
+    'bw': 'https://www.bloomberg.com/feeds/wealth/news.rss',
+    'be': 'https://feeds.bloomberg.com/economics/news.rss',
+    'tr1': 'https://ir.thomsonreuters.com/rss/news-releases.xml',
+    'tr2': 'https://ir.thomsonreuters.com/rss/sec-filings.xml?items=15',
+    'ax1': 'https://export.arxiv.org/api/query?search_query=cat:cs.*&sortBy=submittedDate&sortOrder=descending&max_results=15',
+    'ax2': 'https://export.arxiv.org/api/query?search_query=cat:q-fin.*&sortBy=submittedDate&sortOrder=descending&max_results=15',
+    'ax3': 'https://rss.arxiv.org/rss/q-fin',
     'NBER papers': 'https://back.nber.org/rss/new.xml',
     'Journal of Labor Economics': 'https://www.journals.uchicago.edu/action/showFeed?type=etoc&feed=rss&jc=jole',
     'Journal of Political Economy': 'https://www.journals.uchicago.edu/action/showFeed?type=etoc&feed=rss&jc=jpe',
