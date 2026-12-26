@@ -1,37 +1,88 @@
-import requests
+import html
+import re
 import xml.etree.ElementTree as ET
-import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
-def get_content(url):
-      # Fetch feed
-      response = requests.get(url, timeout=5)
-      root = ET.fromstring(response.content)
-      # do rss first
-      data = rss_to_json(root)
-      # then try xml
-      if not data: 
-        data = xml_to_json(root)
-     
-      return data
+import requests
 
-def rss_to_json(root):    
-    feed_data = []
-    for item in root.findall('.//item'):
-        feed_item = {}
-        for child in item:
-            feed_item[child.tag] = child.text
-        feed_data.append(feed_item)
-    return feed_data
+MAX_ITEMS = 15
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; IrisFeedReader/1.0)"}
 
-def xml_to_json(root):
-    ns = {'default': 'http://purl.org/rss/1.0/'}
+
+def get_feeds(sources):
+    """Fetch every {name: url} feed at once. A feed that fails gets an error, not an exception."""
+    with ThreadPoolExecutor(max_workers=len(sources)) as pool:
+        return list(pool.map(lambda source: get_feed(*source), sources.items()))
+
+
+def get_feed(name, url):
+    feed = {"source": name, "items": [], "error": None}
+    try:
+        response = requests.get(url, timeout=5, headers=HEADERS)
+        response.raise_for_status()
+        feed["items"] = parse(response.content)
+    except requests.exceptions.Timeout:
+        feed["error"] = "timed out"
+    except requests.exceptions.HTTPError as e:
+        feed["error"] = f"HTTP {e.response.status_code}"
+    except requests.exceptions.RequestException:
+        feed["error"] = "could not connect"
+    except ET.ParseError:
+        feed["error"] = "not a valid feed"
+    return feed
+
+
+def parse(content):
+    """Read RSS 2.0, RSS 1.0 (RDF) or Atom."""
+    root = ET.fromstring(content.strip())
+    entries = [e for e in root.iter() if tag(e) in ("item", "entry")]
+    # Some feeds, such as NBER's, only date the feed as a whole.
+    head = next((e for e in root if tag(e) == "channel"), root)
+    feed_date = date_of(head)
     items = []
-    for item in root.findall('default:item', ns):
-        item_data = {
-            'title': item.find('default:title', ns).text,
-            'link': item.find('default:link', ns).text,
-            'description': item.find('default:description', ns).text,
-            'pubDate': item.find('default:pubDate', ns).text if item.find('default:pubDate', ns) is not None else None
-        }
-        items.append(item_data)
+    for entry in entries[:MAX_ITEMS]:
+        title, link = text_of(entry, "title"), link_of(entry)
+        if title and link:
+            date = date_of(entry)
+            items.append({"title": title, "link": link, "date": date, "sort": date or feed_date})
     return items
+
+
+def tag(element):
+    return element.tag.rsplit("}", 1)[-1] if isinstance(element.tag, str) else ""
+
+
+def text_of(parent, name):
+    for child in parent:
+        if tag(child) == name:
+            text = re.sub(r"</?[a-zA-Z][^>]*>", "", html.unescape("".join(child.itertext())))
+            return " ".join(text.split())
+    return ""
+
+
+def link_of(entry):
+    for child in entry:
+        if tag(child) == "link" and child.get("rel", "alternate") == "alternate":
+            link = (child.text or "").strip() or child.get("href", "")
+            if link.startswith(("http://", "https://")):
+                return link
+    return None
+
+
+def date_of(parent):
+    """The first readable date, as ISO 8601 in UTC."""
+    for name in ("pubDate", "published", "date", "updated", "lastBuildDate"):
+        value = text_of(parent, name)
+        if not value:
+            continue
+        for read in (parsedate_to_datetime, datetime.fromisoformat):
+            try:
+                date = read(value)
+            except ValueError:
+                continue
+            if date.tzinfo is None:
+                date = date.replace(tzinfo=timezone.utc)
+            return date.astimezone(timezone.utc).isoformat()
+    return None
