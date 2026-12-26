@@ -47,6 +47,8 @@ def parse(content, modified=None):
     items = []
     for entry in entries[:MAX_ITEMS]:
         title, link = text_of(entry, "title"), link_of(entry)
+        if source := text_of(entry, "source"):  # Google News titles end in "- Source"
+            title = title.removesuffix(f"- {source}").strip()
         if title and link:
             date = date_of(entry)
             items.append({"title": title, "link": link, "date": date, "sort": date or feed_date})
