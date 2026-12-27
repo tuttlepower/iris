@@ -10,7 +10,7 @@
     {
       id: 'appearance',
       name: 'Appearance',
-      options: { nostromo: 'Nostromo', tactical: 'Tactical', light: 'Light', dark: 'Dark', system: 'Match system' },
+      options: { nostromo: 'Nostromo', tactical: 'Tactical', cyberpunk: 'Cyberpunk', light: 'Light', dark: 'Dark', system: 'Match system' },
       apply(value) {
         root.dataset.theme = value === 'system' ? (systemDark.matches ? 'dark' : 'light') : value;
       },
