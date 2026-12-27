@@ -12,13 +12,13 @@ PAGE = """<!DOCTYPE html>
 <title>{title}</title>
 <meta name="description" content="">
 <meta name="date" content="{date}">
-<style>
-  :root {{ color-scheme: light dark; }}
-  body {{ margin: 0 auto; max-width: 720px; padding: 32px 16px; font: 17px/1.45 system-ui, sans-serif; }}
-</style>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/iris.css">
 </head>
 <body>
-<h1>{title}</h1>
+<header class="bar"><h1><a href="/">Iris</a> / {title}</h1></header>
+<main>
+</main>
 </body>
 </html>
 """

@@ -13,6 +13,12 @@ the folder are served too, so use relative links (`style.css`, not `/style.css`)
 The front page takes each project's name, description and date from its `<title>`,
 `<meta name="description">` and `<meta name="date">`.
 
+### Style
+
+New projects start with `/static/iris.css`, the shared amber terminal look. It
+styles plain headings, links, buttons, inputs and tables, plus `.card`, `.label`
+and `.muted`. For a different look, remove the `<link>` to it.
+
 ### With a Python backend
 
 Add an `app.py` next to `index.html`, with a Flask blueprint called `bp`:

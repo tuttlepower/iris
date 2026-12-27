@@ -9,8 +9,9 @@ from flask import Flask, abort, jsonify, make_response, render_template, request
 from flask_cors import CORS
 
 PROJECTS = Path(__file__).resolve().parent.parent / "projects"
+STATIC = Path(__file__).resolve().parent / "static"
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=None)
 CORS(app)
 
 
@@ -83,17 +84,26 @@ def home():
     return cached(render_template("home.html", projects=projects))
 
 
-@app.route("/<name>/")
-@app.route("/<name>/<path:file>")
-def project_file(name, file="index.html"):
-    if name not in folders or file.endswith(".py"):
-        abort(404)
-    response = cached(send_from_directory(folders[name], file, conditional=False, etag=False))
+def send(folder, file):
+    response = cached(send_from_directory(folder, file, conditional=False, etag=False))
     # Vercel gives every file the same modified time, so tell versions apart by content
     response.direct_passthrough = False
     del response.headers["Last-Modified"]
     response.add_etag()
     return response.make_conditional(request, accept_ranges=True, complete_length=response.content_length)
+
+
+@app.route("/<name>/")
+@app.route("/<name>/<path:file>")
+def project_file(name, file="index.html"):
+    if name not in folders or file.endswith(".py"):
+        abort(404)
+    return send(folders[name], file)
+
+
+@app.route("/static/<path:file>")
+def static(file):
+    return send(STATIC, file)
 
 
 @app.route('/time')
