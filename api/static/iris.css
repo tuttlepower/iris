@@ -85,31 +85,6 @@
   --glow: 0 0 12px #ff4fa880;
   --scanline: #0000;
 }
-:root[data-theme=explorer] {
-  color-scheme: light;
-  --bg: #ffffff;
-  --surface: #c0c0c0;
-  --raised: #d4d0c8;
-  --border: #808080;
-  --control: #5a5a5a;
-  --text: #000000;
-  --muted: #404040;
-  --accent: #0000d0;
-  --title: #ffffff;
-  --visited: #800080;
-  --success: #005a00;
-  --error: #a00000;
-  --font: "Times New Roman", Times, serif;
-  --label: var(--chrome);
-  --chrome: Tahoma, Verdana, Arial, sans-serif;
-  --radius: 0;
-  --shadow: none;
-  --glow: none;
-  --scanline: #0000;
-  --titlebar: linear-gradient(90deg, #000080, #0a5fb0);
-  --out: inset 1px 1px #fff, inset -1px -1px #404040, inset -2px -2px #808080;
-  --in: inset 1px 1px #808080, inset 2px 2px #404040, inset -1px -1px #808080;
-}
 :root[data-theme=light], :root[data-theme=dark] {
   --font: Inter, system-ui, sans-serif;
   --radius: 6px;
@@ -210,38 +185,6 @@ input[type=radio], input[type=checkbox] { min-height: 0; width: 16px; height: 16
   .card, dialog { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); background: linear-gradient(-45deg, var(--accent) 11.5px, #0000 12px) border-box, var(--surface); }
   .card:hover { background: linear-gradient(-45deg, var(--accent) 11.5px, #0000 12px) border-box, var(--raised); }
   .fresh .label { color: var(--title); }
-}
-:root[data-theme=explorer] {
-  /* the page: white, serif, blue links that turn purple */
-  body { font-size: 16px; line-height: 1.4; }
-  main a { color: var(--accent); text-decoration: underline; text-underline-offset: auto; }
-  main a:visited { color: var(--visited); }
-  .label { font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
-  .rows > .fresh .source::before { content: "New! "; color: var(--error); font-weight: 700; }
-  .card { background: var(--bg); border: 2px ridge var(--surface); }
-  /* the window around it: gray, beveled */
-  header.bar, dialog .bar { color: var(--title); background: var(--titlebar); border: 0; }
-  h1 { font: 700 14px var(--chrome); letter-spacing: 0; text-transform: none; }
-  h1 a { color: inherit; }
-  footer.bar { color: var(--text); font-family: var(--chrome); border: 0; box-shadow: inset 0 1px #fff; }
-  button, input, select, textarea { font-family: var(--chrome); border: 0; }
-  input, select, textarea { background: var(--bg); box-shadow: var(--in); }
-  button:not(.plain, .feed) { color: var(--text); background: var(--surface); box-shadow: var(--out); }
-  button:not(.plain, .feed):active { box-shadow: var(--in); }
-  input:is([type=radio], [type=checkbox]) { box-shadow: none; }
-  .bar .icon:focus-visible, header.bar :focus-visible { outline-color: #fff; }
-  dialog { font-family: var(--chrome); border: 0; box-shadow: var(--out); padding: 3px; }
-  dialog h2 { font-size: 13px; }
-  dialog .bar { padding-inline: 8px 4px; }
-  dialog .icon { width: 24px; min-height: 22px; }
-  dialog::backdrop { background: #00000066; }
-  .feed { background: var(--bg); border: 0; }
-  .feed:hover:enabled { color: #fff; background: #000080; }
-  .feed:hover:enabled .label { color: inherit; }
-  .feed:hover:enabled .status::before { background: #80ff80; }
-}
-@media (pointer: coarse) {
-  :root[data-theme=explorer] dialog .icon { width: 44px; min-height: 44px; }
 }
 @media (max-width: 600px) {
   .bar { padding-inline: 16px; }
