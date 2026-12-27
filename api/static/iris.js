@@ -43,6 +43,10 @@
     return `${day}${time.slice(0, 5).replace(':', '')}Z ${month.toUpperCase()} ${year.slice(2)}`;
   };
 
+  // Any <dialog> closes from a [data-close] button, or a press outside it (which lands on its backdrop)
+  addEventListener('click', (e) => e.target.closest?.('[data-close]')?.closest('dialog').close());
+  addEventListener('pointerdown', (e) => { if (e.target.matches?.('dialog')) e.target.close(); });
+
   addEventListener('DOMContentLoaded', () => {
     const bar = document.querySelector('header.bar');
     if (!bar) return;
@@ -57,7 +61,7 @@
       </button>`);
     document.body.insertAdjacentHTML('beforeend', `
       <dialog id="settings" aria-labelledby="settings-title">
-        <div class="bar"><h2 id="settings-title">Settings</h2><button class="icon" type="button" aria-label="Close" title="Close">
+        <div class="bar"><h2 id="settings-title">Settings</h2><button class="icon" type="button" data-close aria-label="Close" title="Close">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button></div>
         ${SETTINGS.map(({ id, name, options }) => `<div class="setting"><label for="setting-${id}">${name}</label><select id="setting-${id}" data-setting="${id}">${
@@ -67,9 +71,6 @@
     const dialog = document.getElementById('settings');
     dialog.querySelector('select').autofocus = true;
     bar.querySelector('.cog').addEventListener('click', () => dialog.showModal());
-    dialog.querySelector('.icon').addEventListener('click', () => dialog.close());
-    // A press outside the box lands on the dialog's backdrop
-    dialog.addEventListener('pointerdown', (e) => { if (e.target === dialog) dialog.close(); });
     dialog.addEventListener('change', (e) => {
       const { setting } = e.target.dataset;
       values[setting] = e.target.value;
