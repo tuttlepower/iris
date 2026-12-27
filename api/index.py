@@ -92,7 +92,7 @@ def project_file(name, file="index.html"):
     # Vercel gives every file the same modified time, so tell versions apart by content
     response.direct_passthrough = False
     del response.headers["Last-Modified"]
-    response.add_etags()
+    response.add_etag()
     return response.make_conditional(request, accept_ranges=True, complete_length=response.content_length)
 
 
