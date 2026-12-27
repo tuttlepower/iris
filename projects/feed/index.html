@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed</title>
+<meta name="description" content="Headlines from the news, economics and engineering feeds I follow.">
+<meta name="date" content="2026-12-26">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/iris.css">
+<script src="/static/iris.js"></script>
+<style>
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  li a { color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+  li a:hover { color: var(--accent); }
+  li a:visited { color: var(--muted); }
+  /* Every style but Tactical: "source · time" above the headline */
+  :root:not([data-theme=tactical]) li { display: flex; flex-wrap: wrap; }
+  :root:not([data-theme=tactical]) .source { order: -1; }
+  :root:not([data-theme=tactical]) li .local:not(:empty)::before { content: "\00a0· "; }
+  li a { flex: 1 0 100%; }
+  .feed { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; width: 100%; min-height: 0; padding: 7px 16px; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+  .feed:hover { background: var(--raised); border-color: var(--border); }
+  .feed .status { display: flex; align-items: baseline; }
+  .feed .status::before { flex: none; translate: 0 -1px; }
+  .feed:focus-visible { outline-offset: -2px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1><a href="/">Iris</a> / Feed</h1>
+  <select id="source" aria-label="Source" disabled><option value="">All sources</option></select>
+</header>
+<main>
+  <p class="muted" id="status" role="status">Fetching feeds…</p>
+  <div class="columns label" aria-hidden="true"><span>Time</span><span>Source</span><span>Headline</span></div>
+  <ul id="items" class="rows"></ul>
+</main>
+<footer class="bar"><button class="plain" id="sources" type="button" aria-haspopup="dialog" hidden></button><span id="count"></span></footer>
+
+<dialog id="feeds" aria-labelledby="feeds-title">
+  <div class="bar"><h2 id="feeds-title">Sources</h2><button class="icon" type="button" data-close aria-label="Close" title="Close">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button></div>
+</dialog>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const time = (item) => Date.parse(item.sort) || 0;
+
+function ago(iso) {
+  const minutes = Math.max(0, (Date.now() - Date.parse(iso)) / 6e4);
+  if (minutes < 60) return `${Math.round(minutes)}m ago`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)}h ago`;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function span(className, text) {
+  return Object.assign(document.createElement('span'), { className, textContent: text });
+}
+
+function row(item) {
+  const li = document.createElement('li'), a = document.createElement('a'), when = span('label when', '');
+  a.href = item.link;
+  a.textContent = item.title;
+  when.append(span('local', item.date ? ago(item.date) : ''), span('zulu', item.date ? dtg(item.date) : 'No date'));
+  if (Date.now() - Date.parse(item.date) < 36e5) li.className = 'fresh';
+  li.append(when, span('label source', item.source), a);
+  return li;
+}
+
+function feedRow(feed) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'feed' });
+  const latest = feed.items.map((i) => i.sort).filter(Boolean).sort().at(-1);
+  const detail = span('label', feed.error || feed.items.length);
+  if (!feed.error && latest) detail.append(span('local', ` · ${ago(latest)}`), span('zulu', ` · ${dtg(latest)}`));
+  button.append(span(feed.error ? 'status bad' : 'status', feed.source), detail);
+  button.disabled = !feed.items.length;
+  button.onclick = () => {
+    $('source').value = feed.source;
+    $('source').onchange();
+    $('feeds').close();
+    scrollTo(0, 0);
+  };
+  return button;
+}
+
+async function load() {
+  const response = await fetch('items');
+  if (!response.ok) throw new Error(response.status);
+  const feeds = await response.json();
+  const items = feeds.flatMap((f) => f.items.map((i) => ({ ...i, source: f.source }))).sort((a, b) => time(b) - time(a));
+  for (const f of feeds) if (f.items.length) $('source').add(new Option(f.source, f.source));
+  const show = () => $('items').replaceChildren(...items.filter((i) => !$('source').value || i.source === $('source').value).map(row));
+  $('source').onchange = show;
+  $('source').disabled = false;
+  show();
+  $('count').textContent = `${items.length} headlines`;
+  $('status').hidden = items.length > 0;
+  $('status').textContent = 'No headlines right now.';
+  const failed = feeds.filter((f) => f.error);
+  $('sources').className = failed.length ? 'plain status bad' : 'plain status';
+  $('sources').hidden = false;
+  $('sources').onclick = () => $('feeds').showModal();
+  $('feeds').append(...[...failed, ...feeds.filter((f) => !f.error)].map(feedRow)); // problems first
+  $('sources').textContent = `${feeds.length - failed.length}/${feeds.length} sources loaded`
+    + (failed.length ? `. Down: ${failed.map((f) => f.source).join(', ')}` : '');
+}
+load().catch((e) => {
+  console.error(e);
+  $('status').textContent = "Couldn't load the feeds. Refresh to try again.";
+});
+</script>
+</body>
+</html>
