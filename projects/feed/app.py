@@ -31,7 +31,7 @@ FEEDS = {
     'Slack': 'https://slack.engineering/feed',
     'DraftKings': 'https://medium.com/feed/draftkings-engineering',
     'FanDuel': 'https://medium.com/feed/fanduel-life/tagged/engineering',
-    'Hacker News': 'https://hnrss.org/frontpage',
+    'Hacker News': 'https://news.ycombinator.com/rss',
     'NPR': 'https://feeds.npr.org/1019/rss.xml',
     'Bloomberg Markets': 'https://feeds.bloomberg.com/markets/news.rss',
     'Bloomberg Politics': 'https://feeds.bloomberg.com/politics/news.rss',
