@@ -1,15 +1,16 @@
 # iris
-News Compilation and homepage
 
+A simple RSS feed: <https://iris-ashen.vercel.app/>
 
-https://www.gethalfmoon.com/docs/content-and-cards/
-https://developer.nytimes.com/docs/rss-api/1/overview
-https://developer.nytimes.com/apis
+- `index.html` is the page. It has no build step and no npm packages.
+- `api/` is a small Flask app on Vercel. `/full` fetches every feed at once and
+  reports the ones that failed. Results are cached for 15 minutes.
 
-https://blog.logrocket.com/deploying-react-apps-github-pages/
+To add or remove a feed, edit `FEEDS` in `api/index.py`.
 
-https://supabase.com/dashboard/project/
+## Run locally
 
-https://www.geeksforgeeks.org/deployment-of-react-application-using-github-pages/#
+Uses [uv](https://docs.astral.sh/uv/). The API needs some value for `SUPABASE_KEY` to start.
 
-supabase.ipynb colab
+    uv sync
+    SUPABASE_KEY=... uv run flask --app api.index run

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iris</title>
+<meta name="description" content="A simple RSS feed.">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#ffffff, #15141a);
+    --text: light-dark(#1d1a26, #edebf3);
+    --muted: light-dark(#645f72, #a39eb2);
+    --line: light-dark(#e6e4ec, #2e2c37);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 720px; padding: 32px 16px 64px; background: var(--page); color: var(--text); font: 17px/1.45 system-ui, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 16px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
+  select { min-width: 0; height: 40px; padding: 0 10px; font: inherit; font-size: 16px; color: inherit; background: var(--page); border: 1px solid var(--line); border-radius: 8px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 12px 0; border-top: 1px solid var(--line); }
+  a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a:visited { color: var(--muted); }
+  .muted { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Iris</h1>
+  <select id="source" aria-label="Source" disabled><option value="">All sources</option></select>
+</header>
+<p class="muted" id="status" role="status">Loading…</p>
+<ul id="items"></ul>
+<p class="muted" id="failed"></p>
+
+<script>
+'use strict';
+// GitHub Pages has no backend, so it uses the one on Vercel.
+const API = location.hostname.endsWith('github.io') ? 'https://iris-ashen.vercel.app' : '';
+const $ = (id) => document.getElementById(id);
+const time = (item) => Date.parse(item.sort) || 0;
+
+function ago(iso) {
+  const minutes = Math.max(0, (Date.now() - Date.parse(iso)) / 6e4);
+  if (minutes < 60) return `${Math.round(minutes)}m ago`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)}h ago`;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function row(item) {
+  const li = document.createElement('li'), a = document.createElement('a'), p = document.createElement('p');
+  a.href = item.link;
+  a.textContent = item.title;
+  p.className = 'muted';
+  p.textContent = item.date ? `${item.source}, ${ago(item.date)}` : item.source;
+  li.append(a, p);
+  return li;
+}
+
+async function load() {
+  const response = await fetch(API + '/full');
+  if (!response.ok) throw new Error(response.status);
+  const feeds = await response.json();
+  const items = feeds.flatMap((f) => f.items.map((i) => ({ ...i, source: f.source }))).sort((a, b) => time(b) - time(a));
+  for (const f of feeds) if (f.items.length) $('source').add(new Option(f.source, f.source));
+  const show = () => $('items').replaceChildren(...items.filter((i) => !$('source').value || i.source === $('source').value).map(row));
+  $('source').onchange = show;
+  $('source').disabled = false;
+  show();
+  $('status').hidden = items.length > 0;
+  $('status').textContent = 'No headlines right now.';
+  const failed = feeds.filter((f) => f.error).map((f) => `${f.source} (${f.error})`);
+  if (failed.length) $('failed').textContent = `Couldn't load: ${failed.join(', ')}`;
+}
+load().catch((e) => {
+  console.error(e);
+  $('status').textContent = "Couldn't load the feeds. Refresh to try again.";
+});
+</script>
+</body>
+</html>
