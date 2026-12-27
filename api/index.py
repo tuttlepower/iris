@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import requests
-from flask import Flask, abort, jsonify, make_response, render_template, send_from_directory
+from flask import Flask, abort, jsonify, make_response, render_template, request, send_from_directory
 from flask_cors import CORS
 
 PROJECTS = Path(__file__).resolve().parent.parent / "projects"
@@ -88,7 +88,12 @@ def home():
 def project_file(name, file="index.html"):
     if name not in folders or file.endswith(".py"):
         abort(404)
-    return cached(send_from_directory(folders[name], file))
+    response = cached(send_from_directory(folders[name], file, conditional=False, etag=False))
+    # Vercel gives every file the same modified time, so tell versions apart by content
+    response.direct_passthrough = False
+    del response.headers["Last-Modified"]
+    response.add_etags()
+    return response.make_conditional(request, accept_ranges=True, complete_length=response.content_length)
 
 
 @app.route('/time')
