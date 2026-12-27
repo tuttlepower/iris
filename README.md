@@ -21,7 +21,7 @@ New projects start with two shared files:
   plus `.card`, `.label` and `.muted`. Use its variables (`var(--accent)`) for
   colors so your page works in every style.
 - `/static/iris.js` adds the settings cog to `<header class="bar">` and
-  remembers the chosen style in the browser.
+  remembers choices in the browser. To add a setting, add an entry to `SETTINGS`.
 
 For a completely different look, remove both.
 
