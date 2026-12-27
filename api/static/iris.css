@@ -1,4 +1,4 @@
-/* Shared styles for every project. Colors come from news-agg's themes; iris.js picks one. */
+/* Shared styles for every project. iris.js picks the theme; all but Tactical come from news-agg. */
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap");
 
 :root {
@@ -19,6 +19,9 @@
   --shadow: 0 0 8px #ffb00026;
   --glow: 0 0 10px #ffb00066;
   --scanline: #00000024;
+  --label: var(--font);
+  --pattern: none;
+  --brackets: none;
 }
 :root[data-theme=light] {
   color-scheme: light;
@@ -45,6 +48,30 @@
   --success: #4ade80;
   --error: #f87171;
 }
+:root[data-theme=tactical] {
+  --bg: #0a0b0b;
+  --surface: #121414;
+  --raised: #1d2020;
+  --border: #2f3434;
+  --control: #6f7777;
+  --text: #f0f2f0;
+  --muted: #9aa19f;
+  --accent: #dff140;
+  --success: #5fd68b;
+  --error: #ff6b57;
+  --font: Inter, system-ui, sans-serif;
+  --label: var(--mono);
+  --radius: 0;
+  --shadow: none;
+  --glow: none;
+  --scanline: #0000;
+  /* map grid */
+  --pattern: linear-gradient(#ffffff09 1px, #0000 1px) 0 0 / 48px 48px, linear-gradient(90deg, #ffffff09 1px, #0000 1px) 0 0 / 48px 48px;
+  /* a bracket in each corner of a panel */
+  --h: linear-gradient(var(--accent), var(--accent)) no-repeat;
+  --brackets: var(--h) 0 0 / 10px 1px, var(--h) 0 0 / 1px 10px, var(--h) 100% 0 / 10px 1px, var(--h) 100% 0 / 1px 10px,
+    var(--h) 0 100% / 10px 1px, var(--h) 0 100% / 1px 10px, var(--h) 100% 100% / 10px 1px, var(--h) 100% 100% / 1px 10px;
+}
 :root[data-theme=light], :root[data-theme=dark] {
   --font: Inter, system-ui, sans-serif;
   --radius: 6px;
@@ -53,7 +80,7 @@
   --scanline: #0000;
 }
 *, ::before, ::after { box-sizing: border-box; }
-body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--font); }
+body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; background: var(--pattern), var(--bg); color: var(--text); font: 15px/1.6 var(--font); }
 /* scanlines */
 body::after { content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 2px, var(--scanline) 2px 4px); }
 ::selection { background: var(--text); color: var(--bg); }
@@ -72,10 +99,10 @@ h2 { font-size: 16px; }
 p { margin: 0 0 12px; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.label { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.label { color: var(--muted); font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
 .muted { color: var(--muted); }
 
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+.card { background: var(--brackets), var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
 button, input, select, textarea { min-height: 36px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius); }
 button { cursor: pointer; }
 button:hover, select:hover { background: var(--raised); border-color: var(--accent); }
@@ -86,7 +113,7 @@ th { color: var(--muted); font-weight: 500; }
 
 .bar .icon { flex: none; display: grid; place-items: center; width: 28px; padding: 0; color: var(--muted); background: none; border: 0; }
 .bar .icon:hover { color: var(--accent); }
-dialog { width: min(420px, calc(100vw - 32px)); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+dialog { width: min(420px, calc(100vw - 32px)); padding: 0; color: var(--text); background: var(--brackets), var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 dialog::backdrop { background: #000000a6; }
 dialog .bar { padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--border); }
 dialog h2 { margin: 0; }
