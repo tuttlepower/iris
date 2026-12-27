@@ -12,10 +12,14 @@
 <style>
   ul { margin: 0; padding: 0; list-style: none; }
   li { padding: 12px 0; border-bottom: 1px solid var(--border); }
-  li a { color: var(--text); overflow-wrap: anywhere; }
+  li a { color: var(--text); overflow-wrap: anywhere; min-width: 0; }
   li a:hover { color: var(--accent); }
   li a:visited { color: var(--muted); }
-  li p { margin: 0; }
+  /* Every style but Tactical: "source · time" above the headline */
+  :root:not([data-theme=tactical]) li { display: flex; flex-wrap: wrap; }
+  :root:not([data-theme=tactical]) .source { order: -1; }
+  :root:not([data-theme=tactical]) .local:not(:empty)::before { content: "\00a0· "; }
+  li a { flex: 1 0 100%; }
 </style>
 </head>
 <body>
@@ -25,9 +29,10 @@
 </header>
 <main>
   <p class="muted" id="status" role="status">Fetching feeds…</p>
-  <ul id="items"></ul>
+  <div class="columns label" aria-hidden="true"><span>Time</span><span>Source</span><span>Headline</span></div>
+  <ul id="items" class="rows"></ul>
 </main>
-<footer class="bar"><span id="count"></span><span id="failed"></span></footer>
+<footer class="bar"><span id="sources"></span><span id="count"></span></footer>
 
 <script>
 'use strict';
@@ -41,13 +46,17 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+function span(className, text) {
+  return Object.assign(document.createElement('span'), { className, textContent: text });
+}
+
 function row(item) {
-  const li = document.createElement('li'), a = document.createElement('a'), p = document.createElement('p');
+  const li = document.createElement('li'), a = document.createElement('a'), when = span('label when', '');
   a.href = item.link;
   a.textContent = item.title;
-  p.className = 'label';
-  p.textContent = item.date ? `${item.source} · ${ago(item.date)}` : item.source;
-  li.append(p, a);
+  when.append(span('local', item.date ? ago(item.date) : ''), span('zulu', item.date ? dtg(item.date) : 'No date'));
+  if (Date.now() - Date.parse(item.date) < 36e5) li.className = 'fresh';
+  li.append(when, span('label source', item.source), a);
   return li;
 }
 
@@ -64,8 +73,10 @@ async function load() {
   $('count').textContent = `${items.length} headlines`;
   $('status').hidden = items.length > 0;
   $('status').textContent = 'No headlines right now.';
-  const failed = feeds.filter((f) => f.error).map((f) => `${f.source} (${f.error})`);
-  if (failed.length) $('failed').textContent = `Couldn't load: ${failed.join(', ')}`;
+  const failed = feeds.filter((f) => f.error);
+  $('sources').className = failed.length ? 'status bad' : 'status';
+  $('sources').textContent = `${feeds.length - failed.length}/${feeds.length} sources loaded`
+    + (failed.length ? `. Down: ${failed.map((f) => `${f.source} (${f.error})`).join(', ')}` : '');
 }
 load().catch((e) => {
   console.error(e);

@@ -18,7 +18,8 @@ The front page takes each project's name, description and date from its `<title>
 New projects start with two shared files:
 
 - `/static/iris.css` styles plain headings, links, buttons, inputs and tables,
-  plus `.card`, `.label` and `.muted`. Use its variables (`var(--accent)`) for
+  plus `.card`, `.label`, `.muted` and `.rows` (lists that
+  become columns in Tactical). Use its variables (`var(--accent)`) for
   colors so your page works in every style.
 - `/static/iris.js` adds the settings cog to `<header class="bar">` and
   remembers choices in the browser. To add a setting, add an entry to `SETTINGS`.

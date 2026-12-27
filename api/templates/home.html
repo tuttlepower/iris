@@ -9,28 +9,33 @@
 <link rel="stylesheet" href="/static/iris.css">
 <script src="/static/iris.js"></script>
 <style>
-  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  :root:not([data-theme=tactical]) ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+  ul { margin: 0; padding: 0; list-style: none; }
   .card { position: relative; height: 100%; }
-  .card:hover { background-color: var(--raised); border-color: var(--accent); }
+  .card:hover { background: var(--raised); border-color: var(--accent); }
   .card a::after { content: ""; position: absolute; inset: 0; }
   .card a:hover { text-decoration: none; }
   h2 { margin-bottom: 4px; }
   .card p { margin: 0 0 8px; font-size: 14px; }
+  :root[data-theme=tactical] {
+    .card { height: auto; }
+    .card :is(p, h2) { margin: 0; }
+    .card h2 { font-size: 14px; }
+    .card a { color: var(--text); }
+    .card p:not(.label) { color: var(--muted); }
+  }
 </style>
 </head>
 <body>
 <header class="bar"><h1>Iris</h1></header>
 <main>
-<ul>
+<div class="columns label" aria-hidden="true"><span>Added</span><span>Project</span><span>Description</span></div>
+<ul class="rows">
 {%- for p in projects %}
   <li class="card">
-    {%- if p.date %}
-    <p class="label">{{ p.date.strftime("%b") }} {{ p.date.day }}, {{ p.date.year }}</p>
-    {%- endif %}
+    <p class="label">{% if p.date %}<span class="local">{{ p.date.strftime("%b") }} {{ p.date.day }}, {{ p.date.year }}</span><span class="zulu">{{ p.date.strftime("%d %b %y") }}</span>{% endif %}</p>
     <h2><a href="/{{ p.name }}/">{{ p.title }}</a></h2>
-    {%- if p.description %}
     <p>{{ p.description }}</p>
-    {%- endif %}
   </li>
 {%- endfor %}
 </ul>
