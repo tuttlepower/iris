@@ -1,14 +1,13 @@
 [project]
 name = "iris"
 version = "0.1.0"
-description = "News Compilation and homepage"
+description = "A place for small projects"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "flask>=3.0.0",
     "flask-cors",
     "requests",
-    "supabase",
 ]
 
 [tool.uv]
