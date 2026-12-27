@@ -14,6 +14,7 @@ PAGE = """<!DOCTYPE html>
 <meta name="date" content="{date}">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/iris.css">
+<script src="/static/iris.js"></script>
 </head>
 <body>
 <header class="bar"><h1><a href="/">Iris</a> / {title}</h1></header>

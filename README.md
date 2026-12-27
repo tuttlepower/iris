@@ -15,9 +15,15 @@ The front page takes each project's name, description and date from its `<title>
 
 ### Style
 
-New projects start with `/static/iris.css`, the shared amber terminal look. It
-styles plain headings, links, buttons, inputs and tables, plus `.card`, `.label`
-and `.muted`. For a different look, remove the `<link>` to it.
+New projects start with two shared files:
+
+- `/static/iris.css` styles plain headings, links, buttons, inputs and tables,
+  plus `.card`, `.label` and `.muted`. Use its variables (`var(--accent)`) for
+  colors so your page works in every style.
+- `/static/iris.js` adds the settings cog to `<header class="bar">` and
+  remembers the chosen style in the browser.
+
+For a completely different look, remove both.
 
 ### With a Python backend
 
