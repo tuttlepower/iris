@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fortune 500 map</title>
+<meta name="description" content="Where the 2026 Fortune 500 are based. Pick a state to see its companies.">
+<meta name="date" content="2026-12-28">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/iris.css">
+<script src="/static/iris.js"></script>
+<style>
+  main { max-width: 1280px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+  .map { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  svg.us { display: block; width: 100%; height: auto; }
+  /* --t is the state's share of the biggest count, set in the script */
+  .state path, .small button { --fill: color-mix(in oklab, var(--accent) calc(var(--t) * 85%), var(--raised)); }
+  .state { cursor: pointer; outline: none; }
+  .state path { fill: var(--fill); stroke: var(--bg); stroke-width: 1; stroke-linejoin: round; }
+  .state:hover path { stroke: var(--text); stroke-width: 1.5; }
+  .state:focus-visible path, .state[aria-pressed=true] path { stroke: var(--text); stroke-width: 3; }
+  .state text { fill: var(--ink, var(--text)); font: 500 11px var(--label); text-anchor: middle; pointer-events: none; }
+  .state .n { font-weight: 700; font-size: 14px; }
+  /* Light turns dark enough to need flipped labels later than the dark styles turn bright */
+  :root:not([data-theme=light]) :is(.t50, .t80), :root[data-theme=light] .t80 { --ink: var(--bg); }
+  .small button { color: var(--ink, var(--text)); }
+  .small { display: grid; gap: 4px; }
+  .small button { display: flex; justify-content: space-between; gap: 12px; min-width: 72px; min-height: 28px; padding: 0 8px; align-items: center; font: 500 12px var(--label); background: var(--fill); border-color: var(--border); }
+  .small button:hover { border-color: var(--text); }
+  .small [aria-pressed=true] { outline: 2px solid var(--text); }
+  #search { width: 100%; margin-bottom: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .head h2 { margin: 0; }
+  .head button { min-height: 28px; font-size: 13px; }
+  #summary { margin: 0 0 8px; font-size: 13px; }
+  #list { margin: 0; padding: 0; list-style: none; max-height: 560px; overflow-y: auto; border-top: 1px solid var(--border); }
+  #list li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  #list small { grid-column: 2 / -1; color: var(--muted); }
+  #list button { min-height: 0; padding: 0; text-align: left; color: var(--text); background: none; border: 0; }
+  #list button:hover { color: var(--accent); text-decoration: underline; }
+  .num { font-variant-numeric: tabular-nums; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    #list { max-height: none; }
+  }
+  @media (max-width: 600px) {
+    .map { grid-template-columns: minmax(0, 1fr); }
+    .small { grid-template-columns: repeat(3, 1fr); }
+    .state text { font-size: 15px; }
+    .state .n { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<header class="bar"><h1><a href="/">Iris</a> / Fortune 500 map</h1></header>
+<main>
+  <p class="muted" id="status" role="status">Loading…</p>
+  <div class="layout" id="layout" hidden>
+    <div class="map">
+      <svg class="us" viewBox="0 0 975 610" role="group" aria-label="Map of Fortune 500 headquarters by state"></svg>
+      <div class="small" role="group" aria-label="Small eastern states"></div>
+    </div>
+    <section class="card" aria-labelledby="title">
+      <input id="search" type="search" placeholder="Find a company, city or industry" aria-label="Find a company, city or industry">
+      <div class="head"><h2 id="title"></h2><button id="back" type="button">All states</button></div>
+      <p class="muted" id="summary" aria-live="polite"></p>
+      <ol id="list"></ol>
+    </section>
+  </div>
+</main>
+<footer class="bar"><a id="source" href="https://fortune.com/ranking/fortune500/"></a><span id="count"></span></footer>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const SMALL = ['VT', 'NH', 'MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC']; // too small to label on the map
+const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const svg = (tag, attrs, text = '') => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.textContent = text;
+  return e;
+};
+const many = (n) => `${n} ${n === 1 ? 'company' : 'companies'}`;
+// Revenue is in millions of dollars
+const money = (m) => m >= 1e6 ? `$${(m / 1e6).toFixed(2)}T` : m >= 1e3 ? `$${(m / 1e3).toFixed(1)}B` : `$${m}M`;
+
+async function get(file) {
+  const response = await fetch(file);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  return response.json();
+}
+
+async function start() {
+  const [states, { source, companies }] = await Promise.all([get('states.json'), get('companies.json')]);
+  const byState = Object.fromEntries(Object.keys(states).map((s) => [s, []]));
+  for (const c of companies) byState[c.state].push(c);
+  const max = Math.max(...Object.values(byState).map((l) => l.length));
+  const pick = (s) => { $('search').value = ''; history.replaceState(null, '', s ? `#${s}` : location.pathname); show(); };
+  const selected = () => { const s = location.hash.slice(1).toUpperCase(); return Object.hasOwn(states, s) ? s : ''; };
+
+  const buttons = [];
+  function wire(node, s) {
+    const n = byState[s].length, t = Math.sqrt(n / max);
+    node.style.setProperty('--t', t);
+    if (t > .5) node.classList.add(t > .8 ? 't80' : 't50');
+    node.dataset.state = s;
+    node.setAttribute('aria-label', `${states[s].name}, ${many(n)}`);
+    node.addEventListener('click', () => pick(selected() === s ? '' : s));
+    buttons.push(node);
+    return node;
+  }
+  for (const [s, { name, at: [x, y], d }] of Object.entries(states)) {
+    const g = svg('g', { class: 'state', role: 'button', tabindex: SMALL.includes(s) ? -1 : 0 });
+    g.append(svg('title', {}, `${name}: ${byState[s].length}`), svg('path', { d }));
+    if (!SMALL.includes(s)) {
+      const n = byState[s].length;
+      g.append(svg('text', { x, y: n ? y - 3 : y + 4 }, s));
+      if (n) g.append(svg('text', { x, y: y + 11, class: 'n' }, n));
+    }
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.dispatchEvent(new MouseEvent('click')); } });
+    document.querySelector('.us').append(wire(g, s));
+  }
+  for (const s of SMALL) document.querySelector('.small').append(wire(el('button', { type: 'button' }, el('span', {}, s), el('b', {}, byState[s].length || '')), s));
+
+  const companyRow = (c, withState) => el('li', {},
+    el('span', { className: 'muted num' }, c.rank), el('span', {}, c.name), el('span', { className: 'num' }, c.revenue ? money(c.revenue) : ''),
+    el('small', {}, [[c.city, withState && c.state].filter(Boolean).join(', '), c.industry].filter(Boolean).join(' · ')));
+  function show() {
+    const query = $('search').value.trim().toLowerCase(), s = selected();
+    let rows;
+    if (query) {
+      const found = companies.filter((c) => [c.name, c.city, c.industry].some((v) => v?.toLowerCase().includes(query)));
+      $('title').textContent = 'Search';
+      $('summary').textContent = found.length ? `${many(found.length)} in all states` : 'Nothing matches.';
+      rows = found.map((c) => companyRow(c, true));
+    } else if (s) {
+      const list = byState[s], total = list.reduce((sum, c) => sum + (c.revenue || 0), 0);
+      $('title').textContent = states[s].name;
+      $('summary').textContent = list.length ? many(list.length) + (total ? ` · ${money(total)} revenue` : '') : 'No Fortune 500 headquarters.';
+      rows = list.map((c) => companyRow(c));
+    } else {
+      const ranked = Object.keys(states).filter((k) => byState[k].length).sort((a, b) => byState[b].length - byState[a].length || states[a].name.localeCompare(states[b].name));
+      $('title').textContent = 'All states';
+      $('summary').textContent = 'Pick a state to see its companies.';
+      rows = ranked.map((k) => el('li', {}, el('span', { className: 'muted num' }, 1 + ranked.filter((j) => byState[j].length > byState[k].length).length),
+        el('button', { type: 'button', onclick: () => pick(k) }, states[k].name), el('b', { className: 'num' }, byState[k].length)));
+    }
+    $('back').hidden = !s && !query;
+    $('list').replaceChildren(...rows);
+    $('list').scrollTop = 0;
+    for (const b of buttons) b.setAttribute('aria-pressed', !query && b.dataset.state === s);
+  }
+  $('search').addEventListener('input', show);
+  $('back').addEventListener('click', () => pick(''));
+  addEventListener('hashchange', show);
+  $('source').textContent = source;
+  $('count').textContent = many(companies.length);
+  show();
+  $('status').hidden = true;
+  $('layout').hidden = false;
+}
+start().catch((e) => {
+  console.error(e);
+  $('status').textContent = "Couldn't load the map. Refresh to try again.";
+});
+</script>
+</body>
+</html>
