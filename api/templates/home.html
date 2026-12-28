@@ -9,20 +9,21 @@
 <link rel="stylesheet" href="/static/iris.css">
 <script src="/static/iris.js"></script>
 <style>
-  :root:not([data-theme=tactical]) ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
   ul { margin: 0; padding: 0; list-style: none; }
-  .card { position: relative; height: 100%; }
-  .card:hover { background: var(--raised); border-color: var(--accent); }
-  .card a::after { content: ""; position: absolute; inset: 0; }
-  .card a:hover { text-decoration: none; }
-  h2 { margin-bottom: 4px; }
-  .card p { margin: 0 0 8px; font-size: 14px; }
+  li { position: relative; }
+  li a::after { content: ""; position: absolute; inset: 0; }
+  :root:not([data-theme=tactical]) {
+    li { display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px 0; border-bottom: 1px solid var(--border); }
+    li:first-child { padding-top: 0; }
+    h2 { margin-bottom: 4px; font-size: 24px; }
+    li p { margin: 0 0 8px; }
+    li .label { order: 1; }
+  }
   :root[data-theme=tactical] {
-    .card { height: auto; }
-    .card :is(p, h2) { margin: 0; }
-    .card h2 { font-size: 14px; }
-    .card a { color: var(--text); }
-    .card p:not(.label) { color: var(--muted); }
+    li :is(p, h2) { margin: 0; }
+    h2 { font-size: 14px; }
+    li a { color: var(--text); }
+    li p:not(.label) { color: var(--muted); }
   }
 </style>
 </head>
@@ -32,7 +33,7 @@
 <div class="columns label" aria-hidden="true"><span>Added</span><span>Project</span><span>Description</span></div>
 <ul class="rows">
 {%- for p in projects %}
-  <li class="card">
+  <li>
     <p class="label">{% if p.date %}<span class="local">{{ p.date.strftime("%b") }} {{ p.date.day }}, {{ p.date.year }}</span><span class="zulu">{{ p.date.strftime("%d %b %y") }}</span>{% endif %}</p>
     <h2><a href="/{{ p.name }}/">{{ p.title }}</a></h2>
     <p>{{ p.description }}</p>

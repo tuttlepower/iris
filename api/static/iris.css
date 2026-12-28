@@ -113,7 +113,7 @@ h2 { font-size: 16px; }
 p { margin: 0 0 12px; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.label { color: var(--muted); font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.label { color: var(--muted); font-family: var(--label); font-size: 13px; }
 .muted { color: var(--muted); }
 .status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--success); }
 .status.bad::before { background: var(--error); }
@@ -138,7 +138,7 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; }
   .rows > li:hover { background: var(--raised); }
   .rows > .fresh { box-shadow: inset 2px 0 var(--accent); }
   .rows > .fresh .zulu { color: var(--accent); }
-  .rows .label { font-size: 12px; letter-spacing: 0; }
+  .label { font-size: 12px; font-weight: 500; text-transform: uppercase; }
   .columns { position: sticky; top: 0; background: var(--surface); font-size: 11px; }
 }
 
