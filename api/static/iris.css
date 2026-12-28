@@ -10,8 +10,8 @@
   --control: #8a6400;
   --text: #ffb000;
   --muted: #b37a00;
-  --accent: #ffd000;
-  --success: #aaff00;
+  --accent: #f0cd78;
+  --success: #a9b665;
   --error: #ff6a33;
   --mono: "JetBrains Mono", "Courier New", monospace;
   --font: var(--mono);
@@ -56,9 +56,9 @@
   --control: #6b777e;
   --text: #e8ecee;
   --muted: #93a0a7;
-  --accent: #dff140;
+  --accent: #d8c98f;
   --title: var(--text);
-  --success: #4fd18b;
+  --success: #7fb896;
   --error: #ff6b57;
   --font: Inter, system-ui, sans-serif;
   --label: var(--mono);
@@ -75,10 +75,10 @@
   --control: #8d63c7;
   --text: #ece6ff;
   --muted: #ae9ad3;
-  --accent: #19e3f5;
-  --title: #ff4fa8;
-  --success: #3df5a0;
-  --error: #ff6464;
+  --accent: #8fc3cc;
+  --title: #dd8fb0;
+  --success: #8ccfae;
+  --error: #e88a8a;
   --font: "Chakra Petch", system-ui, sans-serif;
   --radius: 0;
   --shadow: none;
