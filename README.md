@@ -47,8 +47,9 @@ is lost, and the error is in the Vercel logs.
 ## Projects
 
 - `feed`: an RSS reader. Edit `FEEDS` in `projects/feed/app.py` to change the sources.
-- `fortune-500`: a map of Fortune 500 headquarters. The list is `companies.json` (revenue in $ millions), from
-  [Fortune](https://fortune.com/ranking/fortune500/). State shapes are from [us-atlas](https://github.com/topojson/us-atlas).
+- `fortune-500`: a map of Fortune 500 headquarters since 1996, from [Fortune](https://fortune.com/ranking/fortune500/).
+  `years/` has each year's companies (revenue in $ millions) and who left. `history.json` has the count per state.
+  Renamed companies were matched by hand, so a few joins and exits may be renames. State shapes are from [us-atlas](https://github.com/topojson/us-atlas).
 
 ## Run locally
 

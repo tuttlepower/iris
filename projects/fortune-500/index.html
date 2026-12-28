@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fortune 500 map</title>
-<meta name="description" content="Where the 2026 Fortune 500 are based. Pick a state to see its companies.">
+<meta name="description" content="Where the Fortune 500 were based each year since 1996, and who joined, left or moved.">
 <meta name="date" content="2026-12-28">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/iris.css">
@@ -29,20 +29,33 @@
   .small button { display: flex; justify-content: space-between; gap: 12px; min-width: 72px; min-height: 28px; padding: 0 8px; align-items: center; font: 500 12px var(--label); background: var(--fill); border-color: var(--border); }
   .small button:hover { border-color: var(--text); }
   .small [aria-pressed=true] { outline: 2px solid var(--text); }
+  .years { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .years output { min-width: 4ch; font: 700 24px/1 var(--label); }
+  .years input { flex: 1; min-width: 0; padding: 0; accent-color: var(--accent); }
+  .years button { min-width: 76px; }
+  .chart { position: relative; margin: 0 0 12px; }
+  .chart svg { display: block; width: 100%; height: auto; cursor: pointer; touch-action: pan-y; }
+  .chart path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+  .chart text { fill: var(--muted); font: 11px var(--label); }
+  .chart .axis { stroke: var(--border); stroke-width: 1; }
+  .chart .now { stroke: var(--control); stroke-width: 1; }
   #search { width: 100%; margin-bottom: 12px; }
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .head h2 { margin: 0; }
   .head button { min-height: 28px; font-size: 13px; }
   #summary { margin: 0 0 8px; font-size: 13px; }
-  #list { margin: 0; padding: 0; list-style: none; max-height: 560px; overflow-y: auto; border-top: 1px solid var(--border); }
-  #list li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 14px; }
-  #list small { grid-column: 2 / -1; color: var(--muted); }
-  #list button { min-height: 0; padding: 0; text-align: left; color: var(--text); background: none; border: 0; }
-  #list button:hover { color: var(--accent); text-decoration: underline; }
+  #lists { max-height: 480px; overflow-y: auto; border-top: 1px solid var(--border); }
+  #lists h3 { margin: 0; padding: 10px 4px 4px; font-size: 13px; }
+  #lists ol { margin: 0; padding: 0; list-style: none; }
+  #lists li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  #lists small { grid-column: 2 / -1; color: var(--muted); }
+  #lists button { min-height: 0; padding: 0; text-align: left; color: var(--text); background: none; border: 0; }
+  #lists button:hover { color: var(--accent); text-decoration: underline; }
   .num { font-variant-numeric: tabular-nums; }
+  :root[data-theme=tactical] main > .layout { margin-top: 24px; }
   @media (max-width: 900px) {
     .layout { grid-template-columns: minmax(0, 1fr); }
-    #list { max-height: none; }
+    #lists { max-height: none; }
   }
   @media (max-width: 600px) {
     .map { grid-template-columns: minmax(0, 1fr); }
@@ -57,23 +70,32 @@
 <main>
   <p class="muted" id="status" role="status">Loading…</p>
   <div class="layout" id="layout" hidden>
+    <div>
+    <div class="years">
+      <button id="play" type="button">Play</button>
+      <input id="year" type="range" aria-label="Year">
+      <output id="shown" for="year"></output>
+    </div>
     <div class="map">
       <svg class="us" viewBox="0 0 975 610" role="group" aria-label="Map of Fortune 500 headquarters by state"></svg>
       <div class="small" role="group" aria-label="Small eastern states"></div>
+    </div>
     </div>
     <section class="card" aria-labelledby="title">
       <input id="search" type="search" placeholder="Find a company, city or industry" aria-label="Find a company, city or industry">
       <div class="head"><h2 id="title"></h2><button id="back" type="button">All states</button></div>
       <p class="muted" id="summary" aria-live="polite"></p>
-      <ol id="list"></ol>
+      <figure class="chart" id="chart"></figure>
+      <div id="lists"></div>
     </section>
   </div>
 </main>
-<footer class="bar"><a id="source" href="https://fortune.com/ranking/fortune500/"></a><span id="count"></span></footer>
+<footer class="bar"><a id="source"></a><span id="count"></span></footer>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
 const SMALL = ['VT', 'NH', 'MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC']; // too small to label on the map
+const LEADERS = ['TX', 'CA', 'NY'];
 const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 const svg = (tag, attrs, text = '') => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -92,70 +114,176 @@ async function get(file) {
 }
 
 async function start() {
-  const [states, { source, companies }] = await Promise.all([get('states.json'), get('companies.json')]);
-  const byState = Object.fromEntries(Object.keys(states).map((s) => [s, []]));
-  for (const c of companies) byState[c.state].push(c);
-  const max = Math.max(...Object.values(byState).map((l) => l.length));
-  const pick = (s) => { $('search').value = ''; history.replaceState(null, '', s ? `#${s}` : location.pathname); show(); };
-  const selected = () => { const s = location.hash.slice(1).toUpperCase(); return Object.hasOwn(states, s) ? s : ''; };
+  const [states, history] = await Promise.all([get('states.json'), get('history.json')]);
+  const years = Object.keys(history).map(Number), first = years[0], last = years.at(-1);
+  const count = (s, y) => history[y][s] || 0;
+  const listed = (y) => Object.values(history[y]).reduce((a, b) => a + b, 0);
+  // One scale for every year, so colors can be compared
+  const max = Math.max(...years.flatMap((y) => Object.values(history[y])));
+  const ranked = (y) => Object.keys(history[y]).sort((a, b) => count(b, y) - count(a, y) || states[a].name.localeCompare(states[b].name));
 
-  const buttons = [];
-  function wire(node, s) {
-    const n = byState[s].length, t = Math.sqrt(n / max);
-    node.style.setProperty('--t', t);
-    if (t > .5) node.classList.add(t > .8 ? 't80' : 't50');
-    node.dataset.state = s;
-    node.setAttribute('aria-label', `${states[s].name}, ${many(n)}`);
-    node.addEventListener('click', () => pick(selected() === s ? '' : s));
-    buttons.push(node);
+  const files = {};
+  const load = (y) => files[y] ??= get(`years/${y}.json`).catch((e) => { delete files[y]; throw e; });
+
+  // The address keeps the state and year: #TX, #TX-2009 or #2009
+  let state = '', year = last;
+  function read() {
+    const parts = location.hash.slice(1).toUpperCase().split('-');
+    state = parts.find((p) => Object.hasOwn(states, p)) || '';
+    year = Number(parts.find((p) => Object.hasOwn(history, p)) || last);
+  }
+  function go(s, y) {
+    state = s;
+    year = y;
+    const hash = [s, y !== last && y].filter(Boolean).join('-');
+    window.history.replaceState(null, '', hash ? `#${hash}` : location.pathname);
+    show();
+  }
+  const pick = (s) => { $('search').value = ''; go(s, year); };
+
+  const nodes = [];
+  function wire(node, s, number) {
+    node.addEventListener('click', () => pick(state === s ? '' : s));
+    nodes.push({ node, s, number });
     return node;
   }
-  for (const [s, { name, at: [x, y], d }] of Object.entries(states)) {
+  for (const [s, { at: [x, y], d }] of Object.entries(states)) {
     const g = svg('g', { class: 'state', role: 'button', tabindex: SMALL.includes(s) ? -1 : 0 });
-    g.append(svg('title', {}, `${name}: ${byState[s].length}`), svg('path', { d }));
-    if (!SMALL.includes(s)) {
-      const n = byState[s].length;
-      g.append(svg('text', { x, y: n ? y - 3 : y + 4 }, s));
-      if (n) g.append(svg('text', { x, y: y + 11, class: 'n' }, n));
-    }
+    const number = svg('text', { x, y: y + 11, class: 'n' });
+    g.append(svg('path', { d }));
+    if (!SMALL.includes(s)) g.append(svg('text', { x, y: y - 3 }, s), number);
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.dispatchEvent(new MouseEvent('click')); } });
-    document.querySelector('.us').append(wire(g, s));
+    document.querySelector('.us').append(wire(g, s, number));
   }
-  for (const s of SMALL) document.querySelector('.small').append(wire(el('button', { type: 'button' }, el('span', {}, s), el('b', {}, byState[s].length || '')), s));
+  for (const s of SMALL) {
+    const number = el('b', {});
+    document.querySelector('.small').append(wire(el('button', { type: 'button' }, el('span', {}, s), number), s, number));
+  }
+  function paint(query) {
+    for (const { node, s, number } of nodes) {
+      const n = count(s, year), t = Math.sqrt(n / max);
+      node.style.setProperty('--t', t);
+      node.classList.toggle('t50', t > .5 && t <= .8);
+      node.classList.toggle('t80', t > .8);
+      node.setAttribute('aria-label', `${states[s].name}, ${many(n)}`);
+      node.setAttribute('aria-pressed', !query && s === state);
+      number.textContent = n || '';
+    }
+  }
 
-  const companyRow = (c, withState) => el('li', {},
-    el('span', { className: 'muted num' }, c.rank), el('span', {}, c.name), el('span', { className: 'num' }, c.revenue ? money(c.revenue) : ''),
-    el('small', {}, [[c.city, withState && c.state].filter(Boolean).join(', '), c.industry].filter(Boolean).join(' · ')));
-  function show() {
-    const query = $('search').value.trim().toLowerCase(), s = selected();
-    let rows;
-    if (query) {
-      const found = companies.filter((c) => [c.name, c.city, c.industry].some((v) => v?.toLowerCase().includes(query)));
-      $('title').textContent = 'Search';
-      $('summary').textContent = found.length ? `${many(found.length)} in all states` : 'Nothing matches.';
-      rows = found.map((c) => companyRow(c, true));
-    } else if (s) {
-      const list = byState[s], total = list.reduce((sum, c) => sum + (c.revenue || 0), 0);
-      $('title').textContent = states[s].name;
-      $('summary').textContent = list.length ? many(list.length) + (total ? ` · ${money(total)} revenue` : '') : 'No Fortune 500 headquarters.';
-      rows = list.map((c) => companyRow(c));
-    } else {
-      const ranked = Object.keys(states).filter((k) => byState[k].length).sort((a, b) => byState[b].length - byState[a].length || states[a].name.localeCompare(states[b].name));
+  // Companies per year: the picked state, or the three that have led the list
+  function chart(keys) {
+    const W = 340, H = 120, L = 24, R = keys.length > 1 ? 26 : 8, T = 10, B = 18;
+    const top = Math.max(5, ...keys.flatMap((s) => years.map((y) => count(s, y))));
+    const x = (y) => L + (y - first) / (last - first) * (W - L - R), at = (n) => H - B - n / top * (H - T - B);
+    const colors = ['var(--accent)', 'var(--text)', 'var(--muted)'];
+    const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Companies per year, ${first} to ${last}. ${
+      keys.map((s) => `${states[s].name}: ${count(s, first)} in ${first}, ${count(s, year)} in ${year}, ${count(s, last)} in ${last}`).join('. ')}.` });
+    root.append(svg('line', { class: 'axis', x1: L, x2: W - R, y1: at(0), y2: at(0) }), svg('line', { class: 'now', x1: x(year), x2: x(year), y1: T, y2: at(0) }),
+      svg('text', { x: L - 5, y: at(top) + 4, 'text-anchor': 'end' }, top), svg('text', { x: L - 5, y: at(0) + 4, 'text-anchor': 'end' }, 0),
+      svg('text', { x: L, y: H - 3 }, first), svg('text', { x: W - R, y: H - 3, 'text-anchor': 'end' }, last));
+    let below = -Infinity;
+    const ends = keys.map((s, i) => ({ s, i, y: at(count(s, last)) })).sort((a, b) => a.y - b.y);
+    for (const { s, i, y } of ends) {
+      root.append(svg('path', { d: 'M' + years.map((v) => `${x(v).toFixed(1)},${at(count(s, v)).toFixed(1)}`).join('L'), style: `stroke:${colors[i]}` }),
+        svg('circle', { cx: x(year), cy: at(count(s, year)), r: 4, style: `fill:${colors[i]}` }));
+      below = Math.max(y + 4, below + 12); // keep the names apart
+      if (keys.length > 1) root.append(svg('text', { x: W - R + 6, y: below, style: `fill:${colors[i]}` }, s));
+    }
+    const yearAt = (e) => {
+      const box = root.getBoundingClientRect(), px = (e.clientX - box.left) / box.width * W;
+      return Math.min(last, Math.max(first, Math.round(first + (px - L) / (W - L - R) * (last - first))));
+    };
+    const tip = svg('text', { x: (L + W - R) / 2, y: H - 3, 'text-anchor': 'middle', style: 'fill:var(--text)' });
+    root.append(tip);
+    const point = (y) => { tip.textContent = `${y}: ${keys.map((s) => (keys.length > 1 ? `${s} ` : '') + count(s, y)).join(', ')}`; };
+    point(year);
+    root.addEventListener('pointermove', (e) => point(yearAt(e)));
+    root.addEventListener('pointerleave', () => point(year));
+    root.addEventListener('click', (e) => { stop(); go(state, yearAt(e)); });
+    $('chart').replaceChildren(root);
+  }
+
+  const line = (rank, name, value, note) => el('li', {}, el('span', { className: 'muted num' }, rank), name, el('span', { className: 'num' }, value), el('small', {}, note));
+  const companyRow = (c, withState) => line(c.rank, c.name, money(c.revenue), [[c.city, withState && c.state].filter(Boolean).join(', '), c.industry].filter(Boolean).join(' · '));
+  const arrivalRow = (c) => line(c.rank, c.name, money(c.revenue), c.from ? `Moved from ${states[c.from].name}` : c.gap ? "Back after a likely gap in Fortune's data" : 'Joined the list');
+  const departureRow = (c) => line(c.rank, c.name, '', c.to ? `Moved to ${states[c.to].name}` : c.back ? `Likely a gap in Fortune's data, back in ${c.back}` : `Left the list, was #${c.rank}`);
+  const section = (title, rows) => rows.length ? [el('h3', {}, `${title} (${rows.length})`), el('ol', {}, ...rows)] : [];
+
+  let latest = 0;
+  async function show() {
+    const query = $('search').value.trim().toLowerCase(), ticket = ++latest, y = year, s = state, before = y - 1;
+    $('year').value = y;
+    $('year').setAttribute('aria-valuetext', y);
+    $('shown').textContent = y;
+    $('source').textContent = `Fortune 500, ${y} list`;
+    $('source').href = `https://fortune.com/ranking/fortune500/${y === last ? '' : `${y}/`}`;
+    $('count').textContent = listed(y) < 500 ? `${listed(y)} of 500 on Fortune's page` : '500 companies';
+    $('back').hidden = !s && !query;
+    $('chart').hidden = Boolean(query);
+    paint(query);
+
+    const top = ranked(y);
+    if (!query) chart(s ? [s] : LEADERS);
+    if (!query && !s) {
       $('title').textContent = 'All states';
       $('summary').textContent = 'Pick a state to see its companies.';
-      rows = ranked.map((k) => el('li', {}, el('span', { className: 'muted num' }, 1 + ranked.filter((j) => byState[j].length > byState[k].length).length),
-        el('button', { type: 'button', onclick: () => pick(k) }, states[k].name), el('b', { className: 'num' }, byState[k].length)));
+      $('lists').replaceChildren(el('ol', {}, ...top.map((k) => {
+        const change = y > first ? count(k, y) - count(k, before) : 0;
+        return el('li', {}, el('span', { className: 'muted num' }, 1 + top.filter((j) => count(j, y) > count(k, y)).length),
+          el('button', { type: 'button', onclick: () => pick(k) }, states[k].name),
+          el('span', { className: 'num' }, el('span', { className: 'muted', title: `Since ${before}` }, change ? `${change > 0 ? '+' : '−'}${Math.abs(change)}  ` : ''), el('b', {}, count(k, y))));
+      })));
+      return;
     }
-    $('back').hidden = !s && !query;
-    $('list').replaceChildren(...rows);
-    $('list').scrollTop = 0;
-    for (const b of buttons) b.setAttribute('aria-pressed', !query && b.dataset.state === s);
+
+    $('title').textContent = query ? 'Search' : states[s].name;
+    let data;
+    try { data = await load(y); } catch (e) {
+      console.error(e);
+      if (ticket !== latest) return;
+      $('summary').textContent = `Couldn't load ${y}. Pick the year again to retry.`;
+      $('lists').replaceChildren();
+      return;
+    }
+    if (ticket !== latest) return; // a newer pick is already on screen
+    if (query) {
+      const found = data.companies.filter((c) => [c.name, c.city, c.industry].some((v) => v?.toLowerCase().includes(query)));
+      $('summary').textContent = found.length ? `${many(found.length)} in ${y}` : `Nothing matches in ${y}.`;
+      $('lists').replaceChildren(el('ol', {}, ...found.map((c) => companyRow(c, true))));
+      return;
+    }
+    const here = data.companies.filter((c) => c.state === s);
+    $('summary').textContent = here.length ? `${many(here.length)} in ${y} · ${money(here.reduce((sum, c) => sum + c.revenue, 0))} revenue` : `No Fortune 500 headquarters in ${y}.`;
+    $('lists').replaceChildren(
+      ...section(`New since ${before}`, here.filter((c) => c.joined || c.from).map(arrivalRow)),
+      ...section(`Gone since ${before}`, data.left.filter((c) => c.state === s).map(departureRow)),
+      ...section('All companies', here.map((c) => companyRow(c))));
   }
+
+  let timer = 0;
+  function stop() {
+    clearInterval(timer);
+    timer = 0;
+    $('play').textContent = 'Play';
+    $('summary').setAttribute('aria-live', 'polite');
+  }
+  $('play').addEventListener('click', () => {
+    if (timer) return stop();
+    $('play').textContent = 'Pause';
+    $('summary').setAttribute('aria-live', 'off'); // don't read out every year
+    go(state, year === last ? first : year);
+    timer = setInterval(() => {
+      go(state, year + 1);
+      if (year === last) stop();
+    }, 900);
+  });
+  Object.assign($('year'), { min: first, max: last });
+  $('year').addEventListener('input', () => { stop(); go(state, Number($('year').value)); });
   $('search').addEventListener('input', show);
   $('back').addEventListener('click', () => pick(''));
-  addEventListener('hashchange', show);
-  $('source').textContent = source;
-  $('count').textContent = many(companies.length);
+  addEventListener('hashchange', () => { stop(); read(); show(); });
+  read();
   show();
   $('status').hidden = true;
   $('layout').hidden = false;
