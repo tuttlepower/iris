@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options</title>
+<meta name="description" content="An option chain as a heatmap: what's implied, what moved, and what looks rich or cheap.">
+<meta name="date" content="2026-12-29">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/iris.css">
+<script src="/static/iris.js"></script>
+<style>
+  /* --hue shades today's vol; --up and --down are for changes, and stay apart for color-blind readers */
+  :root { --hue: #338ced; --up: #e76624; --down: #338ced; }
+  :root[data-theme=light] { --hue: #257de0; --up: #f47230; --down: #257de0; }
+  :root:not([data-theme]), :root[data-theme=nostromo] { --hue: #ffb000; --up: #ff6a33; --down: #3f9fc4; }
+  :root[data-theme=cyberpunk] { --hue: #19e3f5; --up: #ff4fa8; --down: #19e3f5; }
+
+  main { max-width: 960px !important; }
+  :root[data-theme=tactical] #card { margin-top: 24px; }
+  #symbol { width: 110px; min-height: 28px; text-transform: uppercase; }
+  #card { --labels: 64px; --side: 112px; padding: 20px; transition: opacity .2s; }
+  #card.loading { opacity: .5; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .top p { margin: 0; }
+  .top strong { font-size: 17px; margin-right: 6px; }
+  .gain { color: var(--success); } .loss { color: var(--error); }
+  .tag { margin-left: 8px; padding: 2px 6px; border: 1px solid var(--control); border-radius: var(--radius); }
+  .views { display: flex; padding: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+  .views label { position: relative; padding: 4px 12px; color: var(--muted); font-size: 13px; border-radius: var(--radius); cursor: pointer; }
+  .views input { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+  .views label:has(:checked) { color: var(--text); background: var(--raised); }
+  .views label:has(:focus-visible) { outline: 2px solid var(--accent); }
+
+  .band { display: grid; grid-template-columns: var(--labels) minmax(0, 1fr) var(--side); }
+  .band > :nth-child(2), .line .cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  #heat { display: block; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .line { display: grid; grid-template-columns: var(--labels) minmax(0, 1fr) var(--side); height: 20px; align-items: center; }
+  .line .cells { position: relative; height: 100%; }
+  .date { justify-self: end; margin-right: 8px; padding: 0 6px; color: var(--muted); font-size: 12px; line-height: 18px; white-space: nowrap; border-radius: var(--radius); }
+  .on > .date, #axis .on { color: var(--bg); background: var(--hue); }
+  .cell { position: relative; cursor: pointer; outline: none; }
+  .cell::before { content: ""; position: absolute; inset: 1px; border-radius: min(3px, var(--radius)); background: color-mix(in oklab, var(--tone, var(--hue)) calc(var(--v) * 1%), var(--none)); transition: background .35s, opacity .15s; }
+  .cell.empty { cursor: default; }
+  .cell.empty::before { background: none; box-shadow: inset 0 0 0 1px var(--border); opacity: .4; }
+  #heat { --none: color-mix(in oklab, var(--hue) 10%, var(--surface)); }
+  #card.signed #heat { --none: var(--raised); }
+  .up { --tone: var(--up); } .down { --tone: var(--down); }
+  /* Pointing at something quiets everything but its row and column */
+  #card.focused .cell:not(.empty)::before { opacity: .5; }
+  #card.focused .on .cell:not(.empty)::before, #card.focused .cell.col:not(.empty)::before { opacity: 1; }
+  .cell.here::before, .cell:focus-visible::before { box-shadow: 0 0 0 2px var(--text); z-index: 1; }
+  .cell[data-leg]::after { content: attr(data-leg); position: absolute; inset: 1px; display: grid; place-items: center; z-index: 2; color: var(--text); background: var(--bg); font: 700 13px/1 var(--mono); border-radius: min(3px, var(--radius)); }
+  #pill { position: absolute; inset-block: -1px; z-index: 2; border: 2px solid var(--text); border-radius: max(var(--radius), 3px); pointer-events: none; }
+
+  /* Bars are drawn as stacks of dashes with a solid cap */
+  .bar-v, .bar-h { position: absolute; color: var(--tone, var(--hue)); transition: height .25s, width .25s, top .25s, bottom .25s, left .25s, right .25s, opacity .15s; }
+  .bar-v { inset-inline: 1px; background: repeating-linear-gradient(var(--from, 0deg), #0000 0 2px, color-mix(in oklab, currentColor 45%, #0000) 2px 4px); }
+  .bar-v::after { content: ""; position: absolute; inset-inline: 0; height: 2px; top: 0; background: currentColor; }
+  .bar-v.under { --from: 180deg; } .bar-v.under::after { top: auto; bottom: 0; }
+  .slot { position: relative; height: 100%; }
+  .band > .plot { position: relative; align-self: end; }
+  #smile { margin-top: 14px; }
+  #smile .plot { height: 44px; }
+  #payoff .plot { height: 56px; }
+  #card.focused #smile .slot:not(.col) .bar-v { opacity: .6; }
+  .rule { position: absolute; inset-inline: 0; height: 1px; background: var(--border); }
+  .side { position: relative; height: 16px; margin-left: 12px; }
+  .bar-h { inset-block: 1px; background: color-mix(in oklab, currentColor 30%, #0000); }
+  .bar-h::after { content: ""; position: absolute; inset-block: 0; right: 0; width: 2px; background: currentColor; }
+  .bar-h.under::after { right: auto; left: 0; }
+  #card.focused .line:not(.on) .bar-h { opacity: .6; }
+  #axis { position: relative; height: 26px; margin: 4px 0 6px; font-size: 12px; }
+  #axis span { position: absolute; top: 3px; transform: translateX(-50%); padding: 0 6px; line-height: 18px; color: var(--muted); border-radius: var(--radius); white-space: nowrap; }
+  #axis .spot { color: var(--text); font-weight: 700; }
+  .big { text-align: right; line-height: 1.2; align-self: center; }
+  .big b { display: block; font-size: 22px; font-weight: 500; }
+  .big span { color: var(--muted); font-size: 12px; }
+  .note { align-self: center; padding-left: 12px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+
+  .facts { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--border); }
+  .facts dt { color: var(--muted); font-size: 12px; }
+  .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .facts small { display: block; color: var(--muted); font-size: 12px; }
+  .key { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 12px; color: var(--muted); }
+  .key i { width: 96px; height: 8px; border-radius: var(--radius); background: linear-gradient(90deg in oklab, color-mix(in oklab, var(--hue) 10%, var(--surface)), var(--hue)); }
+  #card.signed .key i { background: linear-gradient(90deg in oklab, var(--down), var(--raised), var(--up)); }
+  #about { margin-top: 16px; font-size: 13px; }
+  details { margin-top: 12px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--muted); }
+  .scroll { overflow-x: auto; margin-top: 8px; }
+  .scroll table { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .scroll th, .scroll td { padding: 2px 6px; white-space: nowrap; }
+  @media (max-width: 600px) {
+    #card { --labels: 54px; --side: 64px; padding: 14px 12px; }
+    .line { height: 24px; }
+    .date { margin-right: 4px; padding: 0 4px; }
+    .side, .note { margin-left: 6px; padding-left: 0; }
+    .big b { font-size: 17px; }
+    .facts { grid-template-columns: repeat(4, 1fr); }
+    .facts > :first-child { grid-column: 1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) { #card, #card * , #card *::before { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1><a href="/">Iris</a> / Options</h1>
+  <form id="search"><input id="symbol" aria-label="Ticker" placeholder="Ticker" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false"></form>
+</header>
+<main>
+  <p class="muted" id="status" role="status">Fetching quotes…</p>
+  <section class="card" id="card" hidden>
+    <div class="top">
+      <p><strong id="name"></strong> <span id="spot"></span> <span id="move"></span><span class="tag label" id="simulated" hidden>Simulated</span></p>
+      <div class="views" role="radiogroup" aria-label="View">
+        <label><input type="radio" name="view" value="iv" checked>Today</label>
+        <label><input type="radio" name="view" value="change">Change</label>
+        <label><input type="radio" name="view" value="edge">Rich or cheap</label>
+      </div>
+    </div>
+    <div id="heat" role="grid" aria-label="Implied volatility by strike and expiry"></div>
+    <div class="band" id="smile"><span></span><div class="plot"></div><div class="big"><b id="big"></b><span id="unit"></span></div></div>
+    <div class="band"><span></span><div id="axis"></div><span></span></div>
+    <div class="band" id="payoff"><span></span><div class="plot"></div><div class="note"><span id="breakeven"></span></div></div>
+    <dl class="facts">
+      <div><dt id="when"></dt><dd id="what"></dd></div>
+      <div><dt id="cost-name"></dt><dd><span id="cost"></span><small id="market"></small></dd></div>
+      <div><dt>Delta</dt><dd id="delta"></dd></div>
+      <div><dt>Theta</dt><dd id="theta"></dd></div>
+      <div><dt>Vega</dt><dd id="vega"></dd></div>
+    </dl>
+    <p class="key"><span id="low"></span><i></i><span id="high"></span></p>
+  </section>
+  <p class="muted" id="about" hidden></p>
+  <details id="numbers" hidden><summary>Show the numbers</summary><div class="scroll"></div></details>
+</main>
+<footer class="bar"><span id="source"></span><span id="time"></span></footer>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const ABOUT = {
+  iv: 'Implied vol of the out-of-the-money option at each strike and expiry.',
+  change: "How far implied vol has moved since the last close, in points.",
+  edge: 'Implied vol against a smooth surface fitted through the whole grid. Gaps the bid/ask could explain are left gray. Rich expiries often have earnings or another known event in them.',
+};
+const HOW = ' Click a strike to buy it, then another in the same row to sell against it.';
+let data, view = 'iv', hover = null, legs = null; // legs: { row, buy, sell }
+let cells = [], lines = [], smile = [], payoff = [], scale;
+
+const el = (className, text = '') => Object.assign(document.createElement('div'), { className, textContent: text });
+const at = (row, col) => data.cells[row]?.[col];
+const signed = (x, digits) => (x < 0 ? '−' : '+') + Math.abs(x).toFixed(digits);
+const money = (x) => `$${Math.abs(x).toFixed(2)}`;
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const day = (iso) => {
+  const d = new Date(`${iso}T12:00`), month = d.toLocaleDateString('en-US', { month: 'short' });
+  return d - new Date(data.time) > 330 * 864e5 ? `${month} ’${iso.slice(2, 4)}` : `${month} ${d.getDate()}`;
+};
+const show = (cell) => cell?.[view] == null ? '–' : view === 'iv' ? pct(cell.iv) : signed(cell[view] * 100, 1);
+
+// What color a cell gets: a strength from 0 to 100, and a direction when signed
+function shade(cell) {
+  let x = cell?.[view];
+  if (x == null) return null;
+  if (view === 'iv') return { v: 100 * Math.min(1, Math.max(0, (x - scale.low) / (scale.high - scale.low))) };
+  if (view === 'edge') x = Math.sign(x) * Math.max(0, Math.abs(x) - cell.noise);
+  return { v: 100 * Math.min(1, Math.abs(x) / scale.high), tone: x > 0 ? 'up' : 'down' };
+}
+
+function setScale() {
+  const all = data.cells.flat().filter((c) => c?.[view] != null).map((c) => view === 'iv' ? c.iv : Math.abs(c[view])).sort((a, b) => a - b);
+  const q = (p) => all[Math.round((all.length - 1) * p)] ?? 0;
+  scale = view === 'iv' ? { low: q(.02), high: Math.max(q(.96), q(.02) + .01) } : { low: 0, high: Math.max(q(.95), .01) };
+  $('low').textContent = view === 'iv' ? pct(scale.low) : `${signed(-scale.high * 100, 1)}${view === 'edge' ? ' cheap' : ''}`;
+  $('high').textContent = view === 'iv' ? pct(scale.high) : `${signed(scale.high * 100, 1)} ${view === 'edge' ? 'rich' : 'points'}`;
+}
+
+// The option or spread on show: whatever is under the pointer, else what's been clicked
+function position() {
+  if (hover && at(hover.row, hover.col)) {
+    if (legs && hover.row === legs.row) {
+      if (legs.sell == null && hover.col !== legs.buy) return { row: legs.row, buy: legs.buy, sell: hover.col };
+      if (hover.col === legs.buy || hover.col === legs.sell) return legs;
+    }
+    return { row: hover.row, buy: hover.col, sell: null };
+  }
+  return legs ?? home();
+}
+
+// To start: the first strike above spot, about a month and a half out
+function home() {
+  const days = data.expiries.map((e) => Math.abs(e.days - 45));
+  let best = null;
+  data.cells.forEach((line, row) => line.forEach((cell, buy) => {
+    const score = cell && days[row] * 100 + Math.abs(data.strikes[buy] / data.spot - 1.03) * 1000;
+    if (cell && (!best || score < best.score)) best = { row, buy, sell: null, score };
+  }));
+  return best;
+}
+
+function measure({ row, buy, sell }) {
+  const long = at(row, buy), short = sell == null ? null : at(row, sell);
+  const kind = long.kind, a = long.legs[kind], b = short?.legs[kind];
+  if (short && !b) return null; // the other side has no quote at this strike
+  const net = (key) => a[key] - (b?.[key] ?? 0);
+  const cost = (a.bid + a.ask) / 2 - (b ? (b.bid + b.ask) / 2 : 0);
+  const worth = (s, k) => Math.max(0, kind === 'C' ? s - k : k - s);
+  const strikes = [buy, sell].filter((c) => c != null).map((c) => data.strikes[c]);
+  return {
+    kind, long, short, cost, strikes,
+    best: b ? a.bid - b.ask : a.bid, worst: b ? a.ask - b.bid : a.ask,
+    delta: net('delta'), theta: net('theta'), vega: net('vega'),
+    at: (s) => worth(s, strikes[0]) - (b ? worth(s, strikes[1]) : 0) - cost,
+    // A spread's payoff turns at its low strike for calls and its high one for puts
+    even: kind === 'C' ? Math.min(...strikes) + Math.abs(cost) : Math.max(...strikes) - Math.abs(cost),
+  };
+}
+
+function bar(node, value, max, middle) {
+  const horizontal = node.classList.contains('bar-h'), under = value < 0;
+  const size = value == null ? 0 : Math.min(1, Math.abs(value) / max) * (under ? middle : 1 - middle) * 100;
+  node.classList.toggle('under', under);
+  node.hidden = value == null;
+  const [from, to, length] = horizontal ? ['left', 'right', 'width'] : ['bottom', 'top', 'height'];
+  node.style[from] = under ? 'auto' : `${middle * 100}%`;
+  node.style[to] = under ? `${(1 - middle) * 100}%` : 'auto';
+  node.style[length] = `max(2px, ${size}%)`;
+}
+
+function tone(node, value) {
+  node.classList.toggle('up', view !== 'iv' && value > 0);
+  node.classList.toggle('down', view !== 'iv' && value <= 0);
+}
+
+function build() {
+  const n = data.strikes.length;
+  $('card').style.setProperty('--n', n);
+  cells = []; lines = [];
+  $('heat').replaceChildren(...data.expiries.map((expiry, row) => {
+    const line = el('line'), grid = el('cells'), side = el('side'), date = el('date', day(expiry.date));
+    line.setAttribute('role', 'row');
+    date.setAttribute('role', 'rowheader');
+    grid.setAttribute('role', 'presentation');
+    cells.push(data.strikes.map((_, col) => {
+      const cell = el('cell');
+      cell.setAttribute('role', 'gridcell');
+      cell.dataset.row = row;
+      cell.dataset.col = col;
+      cell.tabIndex = -1;
+      grid.append(cell);
+      return cell;
+    }));
+    side.setAttribute('aria-hidden', 'true');
+    side.append(el('bar-h'));
+    line.append(date, grid, side);
+    lines.push(line);
+    return line;
+  }));
+  const stack = (id) => {
+    const plot = document.querySelector(`#${id} .plot`);
+    plot.setAttribute('aria-hidden', 'true');
+    const slots = data.strikes.map(() => { const s = el('slot'); s.append(el('bar-v')); return s; });
+    const rule = el('rule');
+    plot.replaceChildren(...slots, rule);
+    return Object.assign(slots, { rule });
+  };
+  smile = stack('smile');
+  payoff = stack('payoff');
+}
+
+// Colors change with the view; everything else also follows the pointer
+function paint() {
+  setScale();
+  $('card').classList.toggle('signed', view !== 'iv');
+  cells.forEach((line, row) => line.forEach((node, col) => {
+    const cell = at(row, col), color = shade(cell);
+    node.classList.toggle('empty', !color);
+    node.classList.toggle('up', color?.tone === 'up');
+    node.classList.toggle('down', color?.tone === 'down');
+    node.style.setProperty('--v', color ? color.v.toFixed(1) : 0);
+    node.setAttribute('aria-label', cell ? `${data.strikes[col]} ${cell.kind === 'C' ? 'call' : 'put'}, ${day(data.expiries[row].date)}, ${show(cell)}` : 'No quote');
+  }));
+  $('about').textContent = ABOUT[view] + HOW;
+  const table = document.createElement('table'), head = table.insertRow();
+  for (const text of ['', ...data.strikes]) head.append(Object.assign(document.createElement('th'), { textContent: text }));
+  data.expiries.forEach((e, row) => {
+    const tr = table.insertRow();
+    tr.append(Object.assign(document.createElement('th'), { textContent: day(e.date) }));
+    data.strikes.forEach((_, col) => { tr.insertCell().textContent = show(at(row, col)); });
+  });
+  document.querySelector('#numbers .scroll').replaceChildren(table);
+  update();
+}
+
+function update() {
+  let now = position(), m = measure(now);
+  if (!m) { now = { row: hover.row, buy: hover.col, sell: null }; m = measure(now); }
+  const { row, buy, sell } = now, col = sell ?? buy, n = data.strikes.length;
+  $('card').classList.toggle('focused', !!(hover || legs));
+
+  lines.forEach((line, i) => line.classList.toggle('on', i === row));
+  const signs = {};
+  if (legs) { signs[`${legs.row},${legs.buy}`] = '+'; if (legs.sell != null) signs[`${legs.row},${legs.sell}`] = '−'; }
+  if (sell != null) signs[`${row},${sell}`] = '−';
+  cells.forEach((line, r) => line.forEach((node, c) => {
+    node.classList.toggle('col', c === col);
+    node.classList.toggle('here', r === row && c === col && sell == null);
+    node.tabIndex = r === row && c === col ? 0 : -1;
+    const sign = signs[`${r},${c}`];
+    if (sign) node.dataset.leg = sign; else delete node.dataset.leg;
+  }));
+  document.getElementById('pill')?.remove();
+  if (sell != null) {
+    const pill = el(''), low = Math.min(buy, sell), high = Math.max(buy, sell);
+    pill.id = 'pill';
+    pill.style.left = `${low / n * 100}%`;
+    pill.style.width = `${(high - low + 1) / n * 100}%`;
+    cells[row][0].parentElement.append(pill);
+  }
+
+  // The chosen expiry across strikes, and the chosen strike down expiries
+  const middle = view === 'iv' ? 0 : .5;
+  const most = (list) => Math.max(...list.map((c) => Math.abs(c?.[view] ?? 0)), .005);
+  const topSmile = most(data.cells[row]);
+  smile.rule.style.bottom = `${middle * 100}%`;
+  smile.forEach((slot, c) => {
+    const value = at(row, c)?.[view];
+    slot.classList.toggle('col', c === col);
+    tone(slot, value);
+    bar(slot.firstChild, value, topSmile, middle);
+  });
+  const column = data.cells.map((line) => line[col]), topTerm = most(column);
+  lines.forEach((line, r) => {
+    tone(line.lastChild, column[r]?.[view]);
+    bar(line.lastChild.firstChild, column[r]?.[view], topTerm, middle);
+  });
+
+  // Strike labels, leaving room round the spot price and the chosen strike
+  const step = n > 1 ? (data.strikes[n - 1] - data.strikes[0]) / (n - 1) : 1;
+  const place = (k) => ((k - data.strikes[0]) / step + .5) / n * 100;
+  const label = (text, x, className = '') => { const s = Object.assign(document.createElement('span'), { textContent: text, className }); s.style.left = `${x}%`; return s; };
+  const room = 2600 / $('axis').clientWidth, chosen = place(data.strikes[col]), spot = place(data.spot);
+  const labels = [label(data.strikes[col], chosen, 'on')];
+  const taken = [chosen];
+  if (Math.abs(spot - chosen) > room * 1.8) { labels.push(label(data.spot.toFixed(2), spot, 'spot')); taken.push(spot); }
+  data.strikes.forEach((k, i) => {
+    if (Math.round(k / step) % 4 === 0 && taken.every((x) => Math.abs(place(k) - x) > room * 1.8)) labels.push(label(k, place(k)));
+  });
+  $('axis').replaceChildren(...labels);
+
+  // Profit and loss at expiry
+  const outcomes = data.strikes.map(m.at), up = Math.max(...outcomes, 0), down = Math.max(...outcomes.map((x) => -x), 0);
+  const zero = Math.min(.9, Math.max(.1, down / (up + down || 1)));
+  payoff.rule.style.bottom = `${zero * 100}%`;
+  payoff.forEach((slot, c) => {
+    const value = outcomes[c];
+    slot.style.setProperty('--tone', `var(--${value > 0 ? 'success' : 'error'})`);
+    bar(slot.firstChild, value, value > 0 ? up : down, zero);
+  });
+  $('breakeven').textContent = `Breaks even at ${m.even.toFixed(2)}`;
+
+  const type = m.kind === 'C' ? 'call' : 'put', expiry = data.expiries[row];
+  $('when').textContent = `${day(expiry.date)}, ${expiry.days} days`;
+  $('what').textContent = m.short ? `${m.strikes.join(' / ')} ${type} spread` : `${m.strikes[0]} ${type}`;
+  $('cost-name').textContent = !m.short ? 'Price' : m.cost < 0 ? 'Credit' : 'Cost';
+  $('cost').textContent = money(m.cost);
+  const range = [m.best, m.worst].map((x) => m.cost < 0 ? -x : x).sort((a, b) => a - b);
+  $('market').textContent = range.map((x) => x.toFixed(2)).join(' – ');
+  for (const key of ['delta', 'theta', 'vega']) $(key).textContent = signed(m[key], 2);
+
+  const a = m.long[view], b = m.short?.[view];
+  let value = a, unit = { iv: 'implied', change: 'points', edge: a > 0 ? 'points rich' : 'points cheap' }[view];
+  if (view === 'edge' && !m.short && Math.abs(a) <= m.long.noise) unit = 'within bid/ask';
+  if (m.short) {
+    value = a == null || b == null ? null : view === 'iv' ? (a + b) / 2 : a - b;
+    unit = view === 'iv' ? 'average implied' : 'points, buy − sell';
+  }
+  $('big').textContent = value == null ? '–' : view === 'iv' ? pct(value) : signed(value * 100, 1);
+  $('unit').textContent = value == null ? 'no reading' : unit;
+}
+
+function choose(row, col) {
+  if (!at(row, col)) return;
+  if (legs && legs.row === row && legs.sell == null) {
+    if (legs.buy === col) legs = null;
+    else if (measure({ row, buy: legs.buy, sell: col })) legs = { ...legs, sell: col };
+  } else legs = { row, buy: col, sell: null };
+  update();
+}
+
+const find = (e) => {
+  const node = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.cell');
+  return node ? { row: +node.dataset.row, col: +node.dataset.col } : null;
+};
+const point = (next) => {
+  if (next?.row === hover?.row && next?.col === hover?.col) return;
+  hover = next;
+  update();
+};
+$('heat').addEventListener('pointermove', (e) => point(find(e) ?? hover));
+$('heat').addEventListener('pointerleave', () => point(null));
+$('heat').addEventListener('pointercancel', () => point(null));
+$('heat').addEventListener('click', (e) => { const c = find(e); if (c) choose(c.row, c.col); });
+$('heat').addEventListener('keydown', (e) => {
+  const cell = e.target.closest('.cell');
+  if (!cell) return;
+  let row = +cell.dataset.row, col = +cell.dataset.col;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return choose(row, col); }
+  const [down, right] = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key] ?? [];
+  if (down === undefined) return;
+  e.preventDefault();
+  do { row += down; col += right; } while (cells[row]?.[col] && !at(row, col)); // skip strikes with no quote
+  if (cells[row]?.[col]) { point({ row, col }); cells[row][col].focus(); }
+});
+$('heat').addEventListener('focusout', (e) => { if (!$('heat').contains(e.relatedTarget)) point(null); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && data) { legs = null; update(); } });
+document.querySelector('.views').addEventListener('change', (e) => { view = e.target.value; paint(); });
+
+// Phones get the strikes nearest the money, wide enough to tap
+const narrow = matchMedia('(max-width: 600px)');
+let full;
+function fit() {
+  if (!full) return;
+  const middle = full.strikes.findIndex((k) => k > full.spot), start = narrow.matches ? Math.max(0, Math.min(middle - 7, full.strikes.length - 15)) : 0;
+  const cut = (list) => narrow.matches ? list.slice(start, start + 15) : list;
+  data = { ...full, strikes: cut(full.strikes), cells: full.cells.map(cut) };
+  hover = legs = null;
+  build();
+  paint();
+}
+narrow.addEventListener('change', fit);
+addEventListener('resize', () => { if (data) update(); });
+
+let latest = 0;
+async function load(symbol) {
+  const request = ++latest;
+  $('symbol').value = symbol;
+  $('card').classList.add('loading');
+  $('status').hidden = !!full;
+  $('status').textContent = 'Fetching quotes…';
+  let result;
+  try {
+    const response = await fetch(`chain/${encodeURIComponent(symbol)}`);
+    result = await response.json();
+  } catch { result = { error: 'Could not load quotes.' }; }
+  if (request !== latest) return;
+  $('card').classList.remove('loading');
+  const parts = ['card', 'about', 'numbers'];
+  $('status').hidden = !result.error;
+  for (const id of parts) $(id).hidden = !!result.error;
+  if (result.error) {
+    full = data = null;
+    const demo = Object.assign(document.createElement('a'), { href: '?s=DEMO', textContent: 'Try a simulated chain' });
+    $('status').replaceChildren(`${result.error} `, demo);
+    $('source').textContent = $('time').textContent = '';
+    return;
+  }
+  full = result;
+  document.title = `${full.symbol} options`;
+  $('name').textContent = full.symbol;
+  $('spot').textContent = full.spot.toFixed(2);
+  $('move').textContent = `${signed(full.change * 100, 2)}%`;
+  $('move').className = full.change < 0 ? 'loss' : 'gain';
+  $('simulated').hidden = !full.simulated;
+  $('source').textContent = full.simulated ? 'Simulated quotes' : 'Cboe quotes, delayed 15 minutes';
+  $('time').textContent = `${new Date(full.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} New York`;
+  fit();
+}
+const fromUrl = () => load((new URLSearchParams(location.search).get('s') || 'DEMO').toUpperCase());
+$('search').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const symbol = $('symbol').value.trim().toUpperCase();
+  if (!symbol) return;
+  history.pushState(null, '', `?s=${encodeURIComponent(symbol)}`);
+  $('symbol').blur();
+  load(symbol);
+});
+addEventListener('popstate', fromUrl);
+fromUrl();
+</script>
+</body>
+</html>

@@ -47,6 +47,9 @@ is lost, and the error is in the Vercel logs.
 ## Projects
 
 - `feed`: an RSS reader. Edit `FEEDS` in `projects/feed/app.py` to change the sources.
+- `options`: an option chain as a heatmap of implied vol. It opens on a simulated chain;
+  `/options/?s=SPY` asks Cboe for a real one, but Cboe refuses some servers. To use another source,
+  have `fetch_chain` in `projects/options/app.py` return the same fields as `demo_chain`.
 
 ## Run locally
 
