@@ -142,7 +142,7 @@
 const $ = (id) => document.getElementById(id);
 const ABOUT = {
   iv: 'Implied vol of the out-of-the-money option at each strike and expiry.',
-  change: "How far implied vol has moved since the last close, in points.",
+  change: "How far implied vol has moved since the last close, in points, for options that have traded today.",
   edge: 'Implied vol against a smooth surface fitted through the whole grid. Gaps the bid/ask could explain are left gray. Rich expiries often have earnings or another known event in them.',
 };
 const HOW = ' Click a strike to buy it, then another in the same row to sell against it.';
@@ -464,7 +464,7 @@ async function load(symbol) {
   $('move').textContent = `${signed(full.change * 100, 2)}%`;
   $('move').className = full.change < 0 ? 'loss' : 'gain';
   $('simulated').hidden = !full.simulated;
-  $('source').textContent = full.simulated ? 'Simulated quotes' : 'Cboe quotes, delayed 15 minutes';
+  $('source').textContent = full.simulated ? 'Simulated quotes' : 'Yahoo quotes, may be delayed';
   $('time').textContent = `${new Date(full.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} New York`;
   fit();
 }

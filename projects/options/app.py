@@ -1,19 +1,23 @@
 """Option chains as a grid of implied vol: strikes across, expiries down."""
+import logging
 import math
 import random
 import re
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from statistics import median
+from zoneinfo import ZoneInfo
 
 import numpy as np
-import requests
+import yfinance as yf
 from flask import Blueprint, jsonify
+from yfinance.exceptions import YFRateLimitError
 
 bp = Blueprint("options", __name__)
 
-# Free quotes, delayed 15 minutes. Indexes need an underscore: _SPX
-CHAIN_URL = "https://cdn.cboe.com/api/global/delayed_quotes/options/{}.json"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; IrisOptions/1.0)"}
+yf.set_tz_cache_location(tempfile.gettempdir())  # the only place Vercel lets us write
+NEW_YORK = ZoneInfo("America/New_York")
 RATE = 0.04  # only discounts; each expiry's forward comes from put-call parity
 MAX_EXPIRIES = 12
 MAX_STRIKES = 25
@@ -26,8 +30,8 @@ class ChainError(Exception):
 
 @bp.route("/chain/<symbol>")
 def chain(symbol):
-    symbol = symbol.upper().replace(".", "")
-    if not re.fullmatch(r"[A-Z]{1,6}", symbol):
+    symbol = symbol.upper().replace(".", "-")
+    if not re.fullmatch(r"[A-Z]{1,6}(-[A-Z])?", symbol):
         return jsonify(error="That doesn't look like a ticker."), 400
     try:
         data = demo_chain() if symbol == "DEMO" else fetch_chain(symbol)
@@ -39,19 +43,37 @@ def chain(symbol):
 
 
 def fetch_chain(symbol):
-    try:
-        for name in (symbol, f"_{symbol}"):
-            response = requests.get(CHAIN_URL.format(name), timeout=8, headers=HEADERS)
-            if response.ok:
-                return response.json()["data"]
-    except (requests.exceptions.RequestException, ValueError, KeyError):
-        raise ChainError("Could not reach Cboe for quotes.") from None
-    # A 403 page means its bot filter; a missing ticker's 403 isn't HTML
-    if response.status_code == 403 and "html" in response.headers.get("Content-Type", ""):
-        raise ChainError("Cboe refused this server's request for quotes.")
-    if response.status_code in (403, 404):
-        raise ChainError(f"Cboe has no options for {symbol}.")
-    raise ChainError(f"Cboe answered with HTTP {response.status_code}.")
+    for name in (symbol, f"^{symbol}"):  # Yahoo spells indexes ^SPX
+        ticker = yf.Ticker(name)
+        try:
+            listed = ticker.options
+            if not listed:
+                continue
+            quote = ticker.option_chain(listed[0]).underlying
+            now = datetime.fromtimestamp(quote["regularMarketTime"], NEW_YORK)
+            dates = [d for d in map(date.fromisoformat, listed) if d > now.date()]
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                chains = list(pool.map(lambda d: ticker.option_chain(d.isoformat()), pick_expiries(dates)))
+        except YFRateLimitError:
+            raise ChainError("Yahoo is limiting requests right now. Try again in a few minutes.") from None
+        except Exception:  # yfinance passes on whatever its unofficial API trips over
+            logging.exception("Could not load options for %s", name)
+            raise ChainError("Could not get quotes from Yahoo.") from None
+        return {
+            "current_price": quote["regularMarketPrice"], "prev_day_close": quote.get("regularMarketPreviousClose"),
+            "last_trade_time": now.replace(tzinfo=None).isoformat(),
+            "options": [read_option(row, now) for c in chains for side in (c.calls, c.puts)
+                        for row in side.fillna({"bid": 0, "ask": 0, "lastPrice": 0, "change": 0}).to_dict("records")],
+        }
+    # yfinance returns the same nothing for an unknown ticker and for a request Yahoo turned away
+    raise ChainError(f"Yahoo sent no options for {symbol}. Either it has none, or it's limiting requests right now.")
+
+
+def read_option(row, now):
+    # Yahoo's change is from the previous close, but goes stale on days the option doesn't trade
+    traded = row["lastTradeDate"].tz_convert(NEW_YORK).date() == now.date()
+    return {"option": row["contractSymbol"], "bid": row["bid"], "ask": row["ask"],
+            "prev_day_close": row["lastPrice"] - row["change"] if traded else None}
 
 
 # Black-Scholes on the forward
@@ -99,15 +121,15 @@ def greeks(kind, spot, forward, strike, years, vol):
 
 def read_quotes(symbol, options):
     """{expiry: {strike: {"C" or "P": quote}}}, leaving out contracts adjusted for splits."""
-    quotes = {}
+    root, quotes = symbol.replace("-", ""), {}
     for option in options:
         match = re.fullmatch(r"(.+?)(\d{6})([CP])(\d{8})", option["option"])
-        if not match or match[1] not in (symbol, f"{symbol}W"):
+        if not match or match[1] not in (root, f"{root}W"):
             continue
         expiry = datetime.strptime(match[2], "%y%m%d").date()
         sides = quotes.setdefault(expiry, {}).setdefault(int(match[4]) / 1000, {})
         # SPX and SPXW can share a date; keep SPXW, which settles at the close like the rest
-        if match[3] not in sides or match[1] != symbol:
+        if match[3] not in sides or match[1] != root:
             sides[match[3]] = option
     return quotes
 
@@ -168,13 +190,13 @@ def previous_session(day):
 def build_grid(symbol, data):
     spot = data.get("current_price")
     if not spot:
-        raise ChainError(f"Cboe has no price for {symbol}.")
+        raise ChainError(f"Yahoo has no price for {symbol}.")
     now = datetime.fromisoformat(data["last_trade_time"])  # New York time
     previous = data.get("prev_day_close") or spot
     # Options expiring today are all noise
     quotes = {d: sides for d, sides in read_quotes(symbol, data["options"]).items() if d > now.date()}
     if not quotes:
-        raise ChainError(f"Cboe has no options for {symbol}.")
+        raise ChainError(f"Yahoo has no options for {symbol}.")
 
     terms = {}
     for expiry in pick_expiries(quotes):
@@ -208,15 +230,22 @@ def build_grid(symbol, data):
     near_money = sorted(quotes[middle], key=lambda k: abs(k - spot))[:6]
     vols = [c["iv"] for k in near_money if (c := make_cell(middle, k))]
     if not vols:
-        raise ChainError(f"No live quotes for {symbol} right now.")
+        raise ChainError(f"No live quotes for {symbol} right now. Yahoo often drops them overnight.")
     strikes = pick_strikes({k for d in terms for k in quotes[d]}, spot, median(vols))
 
     cells = [[make_cell(d, k) for k in strikes] for d in terms]
-    mark_edges(cells, strikes, list(terms.values()))
+    # Leave out strikes and expiries with no quotes at all
+    keep = [i for i in range(len(strikes)) if any(row[i] for row in cells)]
+    strikes = [strikes[i] for i in keep]
+    rows = [(d, [row[i] for i in keep]) for d, row in zip(terms, cells) if any(row)]
+    if not rows:
+        raise ChainError(f"No live quotes for {symbol} right now. Yahoo often drops them overnight.")
+    dates, cells = [d for d, _ in rows], [row for _, row in rows]
+    mark_edges(cells, strikes, [terms[d] for d in dates])
     return {
         "symbol": symbol, "simulated": symbol == "DEMO", "time": now.isoformat(),
         "spot": spot, "change": spot / previous - 1, "strikes": strikes,
-        "expiries": [{"date": d.isoformat(), "days": (d - now.date()).days} for d in terms],
+        "expiries": [{"date": d.isoformat(), "days": (d - now.date()).days} for d in dates],
         "cells": cells,
     }
 
@@ -242,7 +271,7 @@ def mark_edges(cells, strikes, terms):
         cell["edge"] = cell["iv"] - float(fair)
 
 
-# A made-up chain in Cboe's format, for working offline
+# A made-up chain in the format fetch_chain returns, for working offline
 
 def demo_chain():
     rng = random.Random(7)
