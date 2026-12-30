@@ -11,7 +11,8 @@ it's live at `/bond-calculator/` and listed on the front page. Any other files i
 the folder are served too, so use relative links (`style.css`, not `/style.css`).
 
 The front page takes each project's name, description and date from its `<title>`,
-`<meta name="description">` and `<meta name="date">`.
+`<meta name="description">` and `<meta name="date">`. Add a 1200×630 screenshot as
+`preview.png` to show it there too.
 
 ### Style
 

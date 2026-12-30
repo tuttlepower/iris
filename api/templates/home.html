@@ -5,24 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Iris</title>
 <meta name="description" content="Small projects by Travis Tuttle.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Iris">
+<meta property="og:description" content="Small projects by Travis Tuttle.">
+<meta property="og:url" content="https://iris-ashen.vercel.app/">
+<meta property="og:image" content="https://iris-ashen.vercel.app/static/preview.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/iris.css">
 <script src="/static/iris.js"></script>
 <style>
-  :root:not([data-theme=tactical]) ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
   ul { margin: 0; padding: 0; list-style: none; }
-  .card { position: relative; height: 100%; }
-  .card:hover { background: var(--raised); border-color: var(--accent); }
-  .card a::after { content: ""; position: absolute; inset: 0; }
-  .card a:hover { text-decoration: none; }
-  h2 { margin-bottom: 4px; }
-  .card p { margin: 0 0 8px; font-size: 14px; }
+  li { position: relative; }
+  li a::after { content: ""; position: absolute; inset: 0; }
+  :root:not([data-theme=tactical]) {
+    li { display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px 0; border-bottom: 1px solid var(--border); }
+    li:first-child { padding-top: 0; }
+    h2 { margin-bottom: 4px; font-size: 24px; }
+    li p { margin: 0 0 8px; }
+    li .label { order: 1; }
+    img { width: 100%; height: auto; margin-bottom: 16px; border: 1px solid var(--control); }
+    @media (min-width: 700px) {
+      li:has(img) { grid-template-columns: 420px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 24px; }
+      img { grid-row: 1 / 4; margin: 0; }
+    }
+  }
   :root[data-theme=tactical] {
-    .card { height: auto; }
-    .card :is(p, h2) { margin: 0; }
-    .card h2 { font-size: 14px; }
-    .card a { color: var(--text); }
-    .card p:not(.label) { color: var(--muted); }
+    img { display: none; }
+    li :is(p, h2) { margin: 0; }
+    h2 { font-size: 14px; }
+    li a { color: var(--text); }
+    li p:not(.label) { color: var(--muted); }
   }
 </style>
 </head>
@@ -32,7 +45,10 @@
 <div class="columns label" aria-hidden="true"><span>Added</span><span>Project</span><span>Description</span></div>
 <ul class="rows">
 {%- for p in projects %}
-  <li class="card">
+  <li>
+    {%- if p.image %}
+    <img src="/{{ p.name }}/preview.png" alt="Screenshot of {{ p.title }}" width="1200" height="630">
+    {%- endif %}
     <p class="label">{% if p.date %}<span class="local">{{ p.date.strftime("%b") }} {{ p.date.day }}, {{ p.date.year }}</span><span class="zulu">{{ p.date.strftime("%d %b %y") }}</span>{% endif %}</p>
     <h2><a href="/{{ p.name }}/">{{ p.title }}</a></h2>
     <p>{{ p.description }}</p>

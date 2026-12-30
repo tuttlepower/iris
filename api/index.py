@@ -51,6 +51,7 @@ def read_project(folder):
         "title": head.found.get("title") or folder.name,
         "description": head.found.get("description", ""),
         "date": date,
+        "image": (folder / "preview.png").exists(),
     }
 
 

@@ -1,5 +1,5 @@
 /* Shared styles for every project. iris.js picks the theme; Nostromo, Light and Dark come from news-agg. */
-@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;700&family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap");
 
 :root {
   color-scheme: dark;
@@ -9,15 +9,14 @@
   --border: #4d3800;
   --control: #8a6400;
   --text: #ffb000;
-  --muted: #b37a00;
-  --accent: #ffd000;
-  --success: #aaff00;
+  --muted: #d9a033;
+  --accent: #f0cd78;
+  --success: #a9b665;
   --error: #ff6a33;
   --mono: "JetBrains Mono", "Courier New", monospace;
   --font: var(--mono);
   --radius: 2px;
-  --shadow: 0 0 8px #ffb00026;
-  --glow: 0 0 10px #ffb00066;
+  --shadow: none;
   --scanline: #00000024;
   --label: var(--font);
   --title: var(--accent);
@@ -42,7 +41,7 @@
   --border: #3f3f46;
   --control: #71717a;
   --text: #fafafa;
-  --muted: #a1a1aa;
+  --muted: #c8c8d0;
   --accent: #38bdf8;
   --success: #4ade80;
   --error: #f87171;
@@ -55,16 +54,15 @@
   --border: #283035;
   --control: #6b777e;
   --text: #e8ecee;
-  --muted: #93a0a7;
-  --accent: #dff140;
+  --muted: #bcc6cb;
+  --accent: #d8c98f;
   --title: var(--text);
-  --success: #4fd18b;
+  --success: #7fb896;
   --error: #ff6b57;
-  --font: Inter, system-ui, sans-serif;
+  --font: "Schibsted Grotesk", system-ui, sans-serif;
   --label: var(--mono);
   --radius: 0;
   --shadow: none;
-  --glow: none;
   --scanline: #0000;
 }
 :root[data-theme=cyberpunk] {
@@ -74,22 +72,20 @@
   --border: #45286f;
   --control: #8d63c7;
   --text: #ece6ff;
-  --muted: #ae9ad3;
-  --accent: #19e3f5;
-  --title: #ff4fa8;
-  --success: #3df5a0;
-  --error: #ff6464;
+  --muted: #cdc0e6;
+  --accent: #8fc3cc;
+  --title: #dd8fb0;
+  --success: #8ccfae;
+  --error: #e88a8a;
   --font: "Chakra Petch", system-ui, sans-serif;
   --radius: 0;
   --shadow: none;
-  --glow: 0 0 12px #ff4fa880;
   --scanline: #0000;
 }
 :root[data-theme=light], :root[data-theme=dark] {
-  --font: Inter, system-ui, sans-serif;
+  --font: "Schibsted Grotesk", system-ui, sans-serif;
   --radius: 6px;
   --shadow: 0 1px 3px #0000001f;
-  --glow: none;
   --scanline: #0000;
 }
 *, ::before, ::after { box-sizing: border-box; }
@@ -105,7 +101,7 @@ footer.bar { position: sticky; bottom: 0; margin-top: auto; padding-block: 6px; 
 main { width: 100%; max-width: 960px; margin: 0 auto; padding: 24px 24px 48px; }
 
 h1, h2, h3 { margin: 0 0 12px; line-height: 1.3; }
-h1 { font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--title); font-family: var(--mono); text-shadow: var(--glow); }
+h1 { font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--title); font-family: var(--mono); }
 .bar h1 { margin: 0 auto 0 0; white-space: nowrap; }
 .bar button, .bar select { min-width: 0; min-height: 28px; padding: 0 8px; font-size: 13px; }
 .bar select { width: 140px; }
@@ -117,7 +113,7 @@ h2 { font-size: 16px; }
 p { margin: 0 0 12px; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.label { color: var(--muted); font-family: var(--label); font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.label { color: var(--muted); font-family: var(--label); font-size: 13px; }
 .muted { color: var(--muted); }
 .status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--success); }
 .status.bad::before { background: var(--error); }
@@ -142,11 +138,11 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; }
   .rows > li:hover { background: var(--raised); }
   .rows > .fresh { box-shadow: inset 2px 0 var(--accent); }
   .rows > .fresh .zulu { color: var(--accent); }
-  .rows .label { font-size: 12px; letter-spacing: 0; }
+  .label { font-size: 12px; font-weight: 500; text-transform: uppercase; }
   .columns { position: sticky; top: 0; background: var(--surface); font-size: 11px; }
 }
 
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+.card { background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
 button, input, select, textarea { min-height: 36px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius); }
 button { cursor: pointer; }
 button:hover, select:hover { background: var(--raised); border-color: var(--accent); }
@@ -157,7 +153,7 @@ th { color: var(--muted); font-weight: 500; }
 
 .bar .icon { flex: none; display: grid; place-items: center; width: 28px; padding: 0; color: var(--muted); background: none; border: 0; }
 .bar .icon:hover { color: var(--accent); }
-dialog { width: min(420px, calc(100vw - 32px)); max-height: min(640px, calc(100dvh - 48px)); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+dialog { width: min(420px, calc(100vw - 32px)); max-height: min(640px, calc(100dvh - 48px)); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius); box-shadow: var(--shadow); }
 dialog::backdrop { background: #000000a6; }
 dialog .bar { position: sticky; top: 0; background: var(--surface); padding: 2px 8px 2px 16px; border-bottom: 1px solid var(--border); }
 dialog h2 { margin: 0; font-size: 14px; }

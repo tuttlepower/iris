@@ -12,6 +12,11 @@ PAGE = """<!DOCTYPE html>
 <title>{title}</title>
 <meta name="description" content="">
 <meta name="date" content="{date}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Iris / {title}">
+<meta property="og:url" content="https://iris-ashen.vercel.app/{name}/">
+<meta property="og:image" content="https://iris-ashen.vercel.app/static/preview.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/iris.css">
 <script src="/static/iris.js"></script>
@@ -31,5 +36,5 @@ page = Path(__file__).parent / "projects" / name / "index.html"
 if page.parent.exists():
     sys.exit(f"projects/{name} already exists")
 page.parent.mkdir(parents=True)
-page.write_text(PAGE.format(title=name.replace("-", " ").capitalize(), date=datetime.date.today()), encoding="utf-8")
+page.write_text(PAGE.format(name=name, title=name.replace("-", " ").capitalize(), date=datetime.date.today()), encoding="utf-8")
 print(f"Made projects/{name}/index.html. Once it's on main, it's live at /{name}/")
